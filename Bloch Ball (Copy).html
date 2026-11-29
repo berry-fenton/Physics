@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloch Ball (Copy)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Share+Tech+Mono&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: boardwalk arcade, cheerful, every word teaches
+   IDEA: you stand at a skee-ball machine; beside it a Bloch-sphere screen shows what your ball did to the qubit
+   PICTURE: first-person lane, ramp and tilted board on canvas; to the right a draggable 3D Bloch sphere that turns slowly
+   COLOUR and TYPE: cabinet red field, maple lane, teal for the quantum state, warm gold trail; Bungee marquee + Rubik
+   LAYOUT: mission bar on top, machine left, sphere screen right; on phones mission, lane, sphere */
+:root{color-scheme:light dark;--bg:light-dark(#d4352b,#2a0b0b);--card:light-dark(#fff,#1c0d0e);--ink:light-dark(#1f1113,#f5ebe8);--mute:light-dark(#6b5457,#bfa9a6);--line:light-dark(#efe1dd,#3a2224);--teal:light-dark(#00857d,#2fd4c7);--on-teal:light-dark(#fff,#062421);--good:light-dark(#0a7a3e,#5fe39a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,12px)}
+.wrap{max-width:1080px;margin:auto;display:grid;gap:16px}
+header{color:#fff}
+h1{font:400 clamp(32px,5vw,48px)/1.05 Bungee,Impact,sans-serif;margin:0 0 4px}
+header p{margin:0;max-width:64ch;opacity:.92}
+.card{background:var(--card);border-radius:18px;padding:16px 20px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.seg{display:inline-flex;border-radius:999px;background:var(--line);padding:4px}
+.seg button{background:transparent;color:var(--ink);min-height:40px;padding:0 18px}
+.seg button[aria-pressed=true]{background:var(--teal);color:var(--on-teal)}
+.stats{display:flex;flex-wrap:wrap;gap:4px 22px}
+.st small{display:block;color:var(--mute);font-size:13px;line-height:1.2}
+.st b{font:400 20px/1.15 Bungee,Impact,sans-serif;white-space:nowrap}
+.kind{color:var(--teal);font-weight:700;font-size:14px;margin:0 0 2px}
+.prompt{font-size:clamp(20px,2.5vw,26px);line-height:1.3;font-weight:500;margin:0;text-wrap:pretty}
+.status{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:8px;color:var(--mute);font-size:15px}
+.status:empty{display:none}
+.goal{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--teal) 14%,transparent);font-size:16px}
+.goal[hidden],.help[hidden]{display:none}
+.help{margin-top:8px}.help summary{cursor:pointer;color:var(--teal);font-weight:700;min-height:36px;display:flex;align-items:center}.help p{margin:4px 0 0}
+.k{font-family:"Cambria Math","STIX Two Math","Noto Sans Math",Georgia,serif;white-space:nowrap}
+.g{display:inline-block;min-width:1.7em;padding:0 .3em;border-radius:7px;background:var(--teal);color:var(--on-teal);text-align:center;font-weight:700;font-style:normal}
+.cab{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px;padding:10px;border-radius:26px;background:linear-gradient(160deg,#8e211b,#4a0e0c);box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.18)}
+.lw{position:relative}
+canvas#lane{display:block;width:100%;aspect-ratio:4/5;border-radius:16px;touch-action:none;cursor:grab;background:#1a0a0b}
+canvas#lane:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pick{position:absolute;inset:0;border-radius:16px;background:rgba(18,7,8,.86);color:#fff;display:grid;align-content:center;gap:14px;padding:22px}
+.pick[hidden]{display:none}
+.pick h2{font:400 26px/1.1 Bungee,Impact,sans-serif;margin:0;text-align:center}
+.pick button{display:block;text-align:left;border-radius:16px;padding:14px 18px;min-height:0;background:#2fd4c7;color:#062421}
+.pick button+button{background:#ffd38a;color:#2a1405}
+.pick button+button+button{background:#ff6ee8;color:#2a0626}
+.pick{gap:10px}.pick span{font-size:14px}
+.pick b{font:400 20px/1.2 Bungee,Impact,sans-serif;display:block}
+.pick span{font-weight:400;font-size:15px}
+.side{background:#170a0b;color:#f3e9e6;border-radius:16px;padding:14px 16px;display:grid;gap:8px;align-content:start}
+.side h2{font:400 18px/1.1 Bungee,Impact,sans-serif;margin:0;color:#2fd4c7}
+#sph{width:100%;aspect-ratio:1;display:block;touch-action:none;cursor:grab;max-width:420px;justify-self:center}
+#cap{margin:0;min-height:2.8em;color:#ffd38a}
+#ro{margin:0;font-size:15px;color:#d9c8c4}
+.fb{border-top:1px solid #3a2224;padding-top:10px}
+.fb[hidden]{display:none}
+.fb h3{margin:0 0 4px;font:400 21px/1.1 Bungee,Impact,sans-serif}
+.fb.ok h3{color:#5fe39a}.fb.no h3{color:#ff8a80}
+.fb p{margin:4px 0}.fb ol{margin:4px 0;padding-left:1.3em}
+.fb .g{background:#2fd4c7;color:#062421}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--teal);color:var(--on-teal);cursor:pointer}
+.side button{background:#2fd4c7;color:#062421}
+.side button.ghost{background:transparent;color:#f3e9e6;border:2px solid #5a3a3c}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd38a;outline-offset:3px}
+label.tg{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer;font-size:15px}
+label.tg input{width:22px;height:22px;accent-color:#2fd4c7}
+.how{color:var(--mute);font-size:14px;margin:10px 0 0}
+h2.t{font:400 20px/1.1 Bungee,Impact,sans-serif;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;font-size:13px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px}
+dialog#math{border:0;border-radius:20px;padding:0;width:min(680px,94vw);max-height:88vh;background:var(--card);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+dialog#math::backdrop{background:rgba(20,6,6,.62)}
+.mh{position:sticky;top:0;z-index:1;background:var(--card);padding:18px 22px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:14px;align-items:start}
+.mh h2{font:400 clamp(20px,3vw,26px)/1.15 Bungee,Impact,sans-serif;margin:0;text-wrap:balance}
+.mb{padding:6px 22px 22px}
+.mb h3{font-size:17px;margin:18px 0 4px}
+.step{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:10px 0}
+.step h4{margin:0 0 6px;font-size:16px}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:18px;margin:8px 0;font-family:"Cambria Math","STIX Two Math",Georgia,serif}
+.mx{display:inline-grid;gap:2px 14px;padding:3px 9px;border-left:2px solid currentColor;border-right:2px solid currentColor;border-radius:8px;text-align:center;line-height:1.3}
+.step p{margin:6px 0}.pr{color:var(--mute);font-size:15px}
+.sm{margin-top:6px}.sm summary{cursor:pointer;color:var(--teal);font-weight:700;min-height:36px;display:flex;align-items:center}
+.note{background:color-mix(in srgb,var(--teal) 12%,transparent);border-radius:10px;padding:8px 12px;font-size:15px}
+.side button.ghost[hidden]{display:none}
+@media(max-width:720px){.cab{grid-template-columns:minmax(0,1fr)}#sph{max-width:320px}}
+@media(max-width:600px){table{font-size:13px}.seg button{padding:0 14px}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <header>
+    <h1>Bloch Ball</h1>
+    <p>Skee-ball for qubits. Roll the ball up the lane, and watch the Bloch sphere beside the machine show what your shot did.</p>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <div class="top">
+      <div class="seg" role="group" aria-label="Level">
+        <button id="lvBeg" aria-pressed="true">Beginner</button><button id="lvExp" aria-pressed="false">Expert</button><button id="lvIns" aria-pressed="false">Insane</button>
+      </div>
+      <div class="stats">
+        <div class="st"><small>Score</small><b id="score">0</b></div>
+        <div class="st"><small id="rlab">Target</small><b id="rno">1/6</b></div>
+        <div class="st"><small id="blab">Balls left</small><b id="balls">–</b></div>
+        <div class="st"><small>Best</small><b id="best">0</b></div>
+      </div>
+    </div>
+    <p class="kind" id="kind">Pick a level</p>
+    <p class="prompt" id="prompt">Choose Beginner or Expert on the machine to start.</p>
+    <div class="status" id="status"></div>
+    <p class="goal" id="goal" hidden><b>You're looking for the answer.</b> The card describes one mystery state. Work out which of the six states it is, then roll the ball into <u>that state's hole</u>.</p>
+    <details class="help" id="help" hidden><summary>How do I solve this card?</summary><p id="helpt"></p></details>
+  </section>
+
+  <div class="cab">
+    <div class="lw">
+      <canvas id="lane" tabindex="0" aria-label="Skee-ball lane seen from the player. Arrow keys aim and set power, Space rolls."></canvas>
+      <div class="pick" id="pick">
+        <h2>Choose a level</h2>
+        <button data-lv="beg"><b>Beginner</b><span>The holes are gates — X, Z and H. Each ball you sink turns the qubit. Steer it to the target in as few gates as you can.</span></button>
+        <button data-lv="exp"><b>Expert</b><span>The holes are the six states. Each card describes a mystery state — work out which one, then roll into that state's hole. Hold to charge the kick meter, release to throw.</span></button>
+        <button data-lv="ins"><b>Insane</b><span>Expert rules, but qubits can sit between the six states: 10 holes and a new gate, T — an eighth of a turn.</span></button>
+      </div>
+    </div>
+    <div class="side">
+      <h2>Bloch sphere</h2>
+      <canvas id="sph" aria-label="Bloch sphere. Drag to turn the view."></canvas>
+      <p id="cap">The pink arrow is the qubit. Drag the sphere to look around it.</p>
+      <p id="ro"></p>
+      <div class="fb" id="fb" hidden><h3 id="fbh"></h3><div id="fbb"></div><div class="row" style="margin-top:8px"><button id="next">Next</button><button class="ghost" id="mathb" hidden>Explain it again</button></div></div>
+      <div class="row"><button class="ghost" id="replay" disabled>Replay turn</button><button class="ghost" id="resetv">Reset view</button></div>
+      <label class="tg"><input type="checkbox" id="guide"> Show where the ball will land</label>
+      <label class="tg"><input type="checkbox" id="axes"> Show gate turning axes</label>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2 class="t">How it works</h2>
+    <p style="margin-top:0">Press on the lane, pull back toward you and let go. Pull further to roll harder; pull sideways to angle the shot. Keyboard: ←/→ aim, ↑/↓ power, Space rolls. In Expert, power comes from a kick meter instead: press and hold on the lane (or hold Space), slide left or right to aim, and let go when the meter is where you want it. A ball that doesn't make it up the ramp is free.</p>
+    <div class="two">
+      <table>
+        <thead><tr><th>Gate</th><th>Turn on the sphere</th></tr></thead>
+        <tbody>
+          <tr><td><b>X</b></td><td>180° about x — swaps <span class="k">|0⟩</span> and <span class="k">|1⟩</span></td></tr>
+          <tr><td><b>Z</b></td><td>180° about z — swaps <span class="k">|+⟩</span> and <span class="k">|−⟩</span></td></tr>
+          <tr><td><b>H</b></td><td>180° about the line halfway between x and z — swaps <span class="k">|0⟩</span> and <span class="k">|+⟩</span>, and <span class="k">|1⟩</span> and <span class="k">|−⟩</span></td></tr>
+          <tr><td><b>Y</b> <small>(expert)</small></td><td>180° about y — swaps <span class="k">|0⟩</span> and <span class="k">|1⟩</span>, and <span class="k">|+⟩</span> and <span class="k">|−⟩</span></td></tr>
+          <tr><td><b>S</b> <small>(expert)</small></td><td>90° about z: <span class="k">|+⟩</span> → <span class="k">|+i⟩</span> → <span class="k">|−⟩</span> → <span class="k">|−i⟩</span></td></tr>
+          <tr><td><b>S†</b> <small>(expert)</small></td><td>−90° about z, the reverse of S</td></tr>
+          <tr><td><b>T</b> <small>(insane)</small></td><td>45° about z — an eighth of a turn around the equator. <b>T†</b> turns back 45°</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>State</th><th>Amplitudes</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td class="k">|0⟩</td><td class="k">|0⟩</td><td>North pole, θ = 0°</td></tr>
+          <tr><td class="k">|1⟩</td><td class="k">|1⟩</td><td>South pole, θ = 180°</td></tr>
+          <tr><td class="k">|+⟩</td><td class="k">(|0⟩ + |1⟩)/√2</td><td>+x, φ = 0°</td></tr>
+          <tr><td class="k">|+i⟩</td><td class="k">(|0⟩ + i|1⟩)/√2</td><td>+y, φ = 90°</td></tr>
+          <tr><td class="k">|−⟩</td><td class="k">(|0⟩ − |1⟩)/√2</td><td>−x, φ = 180°</td></tr>
+          <tr><td class="k">|−i⟩</td><td class="k">(|0⟩ − i|1⟩)/√2</td><td>−y, φ = 270°</td></tr>
+          <tr><td class="k">φ = 45°, 135°, 225°, 315°</td><td class="k">(|0⟩ + e<sup>iφ</sup>|1⟩)/√2</td><td>Insane: halfway between two neighbours on the equator</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="how">A state is cos(θ/2)|0⟩ + e<sup>iφ</sup> sin(θ/2)|1⟩. θ tilts down from |0⟩; φ turns around the z-axis starting at |+⟩. On the expert board the holes sit where the states sit on the sphere: |0⟩ at the top, |1⟩ at the bottom, |+⟩ toward you, |−⟩ away.</p>
+  </section>
+</div></main>
+<dialog id="math" aria-labelledby="mtitle">
+  <div class="mh"><div><p class="kind" id="mkind">What just happened</p><h2 id="mtitle"></h2></div><button id="mclose">Got it</button></div>
+  <div class="mb" id="mbody"></div>
+</dialog>
+<script>
+{
+const PI=Math.PI,S2=Math.SQRT1_2,$=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ---------- quantum ---------- */
+const ST=[
+ {k:'0',ket:'|0⟩',v:[0,0,1],amp:'|0⟩',th:0,ph:0,p0:'100%',X:200,Y:58,lo:[34,0,'left'],mp:'Measuring in the Z basis gives 0 every single time.'},
+ {k:'1',ket:'|1⟩',v:[0,0,-1],amp:'|1⟩',th:PI,ph:0,p0:'0%',X:200,Y:298,lo:[34,0,'left'],mp:'Measuring in the Z basis gives 1 every single time.'},
+ {k:'+',ket:'|+⟩',v:[1,0,0],amp:'(|0⟩ + |1⟩)/√2',th:PI/2,ph:0,p0:'50%',X:140,Y:228,lo:[-34,0,'right'],mp:'Z gives 0 or 1 at 50/50, but the X basis always reads +.'},
+ {k:'-',ket:'|−⟩',v:[-1,0,0],amp:'(|0⟩ − |1⟩)/√2',th:PI/2,ph:PI,p0:'50%',X:260,Y:128,lo:[34,0,'left'],mp:'Z gives 0 or 1 at 50/50, but the X basis always reads −.'},
+ {k:'+i',ket:'|+i⟩',v:[0,1,0],amp:'(|0⟩ + i|1⟩)/√2',th:PI/2,ph:PI/2,p0:'50%',X:318,Y:178,lo:[0,46,'center'],mp:'Z gives 0 or 1 at 50/50, but the Y basis always reads +i.'},
+ {k:'-i',ket:'|−i⟩',v:[0,-1,0],amp:'(|0⟩ − i|1⟩)/√2',th:PI/2,ph:3*PI/2,p0:'50%',X:82,Y:178,lo:[0,-48,'center'],mp:'Z gives 0 or 1 at 50/50, but the Y basis always reads −i.'}
+];
+const byK={};ST.forEach(s=>byK[s.k]=s);
+const G={X:{ax:[1,0,0],a:PI,d:'180° about x',c:'#ff8a80'},Y:{ax:[0,1,0],a:PI,d:'180° about y',c:'#c3a6ff'},Z:{ax:[0,0,1],a:PI,d:'180° about z',c:'#8ecbff'},H:{ax:[S2,0,S2],a:PI,d:'180° about the x–z diagonal',c:'#ffd38a'},S:{ax:[0,0,1],a:PI/2,d:'90° about z',c:'#8ecbff'},'S†':{ax:[0,0,1],a:-PI/2,d:'−90° about z',c:'#8ecbff'}};
+const rod=(v,k,a)=>{const c=Math.cos(a),s=Math.sin(a),d=v[0]*k[0]+v[1]*k[1]+v[2]*k[2],x=[k[1]*v[2]-k[2]*v[1],k[2]*v[0]-k[0]*v[2],k[0]*v[1]-k[1]*v[0]];return [0,1,2].map(i=>v[i]*c+x[i]*s+k[i]*d*(1-c))};
+const find=v=>ST.find(s=>s.v.every((x,i)=>Math.abs(x-v[i])<0.01));
+const apply=(s,g)=>find(rod(s.v,G[g].ax,G[g].a));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+G.T={ax:[0,0,1],a:PI/4,d:'45° about z',c:'#8ecbff'};G['T†']={ax:[0,0,1],a:-PI/4,d:'−45° about z',c:'#8ecbff'};
+const findIn=(L,v)=>L.find(s=>s.v.every((x,i)=>Math.abs(x-v[i])<0.01));
+const applyIn=(L,s,g)=>findIn(L,rod(s.v,G[g].ax,G[g].a));
+const IS=[{...byK['0'],X:200,Y:38,lo:[30,0,'left']},{...byK['1'],X:200,Y:318,lo:[30,0,'left']}];
+{const NM={0:'+',2:'+i',4:'-',6:'-i'},PA={1:'e<sup>iπ/4</sup>',3:'e<sup>i3π/4</sup>',5:'e<sup>i5π/4</sup>',7:'e<sup>i7π/4</sup>'},
+  LO={0:[-30,0,'right'],1:[0,33,'center'],2:[0,-33,'center'],3:[0,-32,'center'],4:[30,0,'left'],5:[0,-32,'center'],6:[0,-33,'center'],7:[0,33,'center']};
+ for(let k=0;k<8;k++){const ph=k*PI/4,v=[Math.cos(ph),Math.sin(ph),0].map(x=>Math.abs(x)<1e-9?0:x),X=200+145*Math.sin(ph),Y=180+80*Math.cos(ph);
+  IS.push(NM[k]!==undefined?{...byK[NM[k]],X,Y,lo:LO[k],eq:k}:{k:'e'+k,ket:`φ=${k*45}°`,lbl:`${k*45}°`,nw:true,v,amp:`(|0⟩ + ${PA[k]}|1⟩)/√2`,th:PI/2,ph,p0:'50%',X,Y,lo:LO[k],eq:k})}}
+const EQ=IS.filter(s=>s.eq!==undefined).sort((a,b)=>a.eq-b.eq),NEW=EQ.filter(s=>s.nw);
+const K=s=>`<span class="k">${s.ket}</span>`,Gt=g=>`<i class="g">${g}</i>`,deg=r=>Math.round(r*180/PI)+'°';
+function route(a,b,gs){const prev=new Map([[a,null]]),qu=[a];while(qu.length){const s=qu.shift();if(s===b)break;for(const g of gs){const n=apply(s,g);if(!prev.has(n)){prev.set(n,[s,g]);qu.push(n)}}}
+  const r=[];let s=b;while(prev.get(s)){const[p,g]=prev.get(s);r.unshift(g);s=p}return r}
+
+/* ---------- levels ---------- */
+const BEG_GATES=['X','Z','H'],EXP_GATES=['X','Y','Z','H','S','S†'];
+const HOLES={beg:[{g:'X',X:112,Y:240,r:32},{g:'Z',X:288,Y:240,r:32},{g:'H',X:200,Y:108,r:32}],exp:ST.map(s=>({s,X:s.X,Y:s.Y,r:26}))};
+const ROUNDS={beg:6,exp:8,ins:8},LVN={beg:'Beginner',exp:'Expert',ins:'Insane'};
+const INS_GATES=['X','Y','Z','S','S†','T','T†'];
+HOLES.ins=IS.map(s=>({s,X:s.X,Y:s.Y,r:21,rim:4}));
+const HELP_INS={seq:'Find the start state on the sphere. T is an eighth of a turn (45°) around the equator, S a quarter turn (90°), Z a half turn; T† and S† turn the other way. X flips φ to −φ and Y flips φ to 180° − φ (both also swap |0⟩ and |1⟩). Go one gate at a time.',
+ amp:'Equal amounts of |0⟩ and |1⟩ mean the equator. The e^{iφ} in front of |1⟩ is the angle around it: e^{iπ/4} = 45°, e^{i3π/4} = 135°, e^{i5π/4} = 225°, e^{i7π/4} = 315°.',
+ mid:'Find the two named states on the equator — |+⟩ 0°, |+i⟩ 90°, |−⟩ 180°, |−i⟩ 270° — and take the angle halfway between them.',
+ ang:'θ = 90° means the equator. φ is how far around from |+⟩: the new holes sit at 45°, 135°, 225° and 315°, halfway between the named states.'};
+function insQ(i){
+  if(i%3===2){const t=['amp','mid','ang'][((i/3)|0)%3],a=pick(NEW),n=a.eq,lo=EQ[(n+7)%8],hi=EQ[(n+1)%8];
+    if(t==='amp')return{t,kind:'Amplitudes',ans:a,pts:150,prompt:`This qubit is written as <span class="k">${a.amp}</span>. Which state is that? Roll into its hole.`,ex:`<p>Equal amounts of |0⟩ and |1⟩ put it on the equator. The phase e<sup>iφ</sup> on |1⟩ is the angle around: ${n}π/4 is ${deg(a.ph)}. That's the ${K(a)} hole, halfway between ${K(lo)} and ${K(hi)}.</p>`};
+    if(t==='mid')return{t,kind:'Halfway',ans:a,pts:150,prompt:`This qubit sits on the equator exactly halfway between ${K(lo)} and ${K(hi)}. Which state is that? Roll into its hole.`,ex:`<p>${K(lo)} is at φ = ${deg(lo.ph)} and ${K(hi)} at φ = ${deg(n===7?2*PI:hi.ph)}. Halfway is φ = ${deg(a.ph)} — the ${K(a)} hole.</p>`};
+    return{t,kind:'Angles',ans:a,pts:150,prompt:`This qubit points at θ = 90°, φ = ${deg(a.ph)}. Which state is that? Roll into its hole.`,ex:`<p>θ = 90° puts it on the equator. φ = ${deg(a.ph)} is halfway between ${K(lo)} and ${K(hi)} — the ${K(a)} hole.</p>`}}
+  const len=i<5?3:4,start=pick(IS),gates=Array.from({length:len},()=>pick(INS_GATES)),lines=[];
+  if(!gates.some(g=>g[0]==='T'))gates[Math.floor(Math.random()*len)]=pick(['T','T†']);
+  let s=start;for(const g of gates){const nx=applyIn(IS,s,g);lines.push(`<li>${Gt(g)} ${G[g].d}: ${K(s)} → ${K(nx)}${s===nx?' (on the axis, so it stays put)':''}</li>`);s=nx}
+  return{t:'seq',kind:`Gate card · ${len} gates`,ans:s,pts:50*len+50,start,gates,prompt:`Your qubit starts at ${K(start)}. Gates turn it: ${gates.map(Gt).join(' then ')}. Which state does it end up in? Roll into that hole.`,ex:`<ol>${lines.join('')}</ol>`}}
+const HELP={seq:'Find the start state on the sphere (the pink arrow). Each gate is a turn — the cheat sheet below says which. Do the turns one at a time, in order. Where the arrow ends up is your answer.',
+ amp:'Look for this exact expression in the Amplitudes column of the cheat sheet. Equal amounts of |0⟩ and |1⟩ put the state on the equator; the +, −, +i or −i in front of |1⟩ tells you which way around.',
+ ang:'θ is how far the arrow tilts down from |0⟩: 0° top, 90° equator, 180° bottom. φ is how far it turns around the equator starting at |+⟩: 0° |+⟩, 90° |+i⟩, 180° |−⟩, 270° |−i⟩.',
+ meas:'If a measurement always gives the same result, the state sits at that end of that axis. Z basis → |0⟩ or |1⟩, X basis → |+⟩ or |−⟩, Y basis → |+i⟩ or |−i⟩.'};
+function begRound(i,prevKey){
+  if(i===3){const y=Math.random()<.5;const a=byK[y?'+i':'-i'],b=byK[y?'-i':'+i'];return{start:a,target:b,par:1,route:['X'],note:'Fun fact: X, Z and H all work here — every one of them flips the y-axis.'}}
+  const par=i<2?1:2,pairs=[];
+  for(const a of ['0','1','+','-'])for(const b of ['0','1','+','-'])if(a!==b){const r=route(byK[a],byK[b],BEG_GATES);if(r.length===par&&a+b!==prevKey)pairs.push([a,b,r])}
+  const[a,b,r]=pick(pairs);return{start:byK[a],target:byK[b],par,route:r,note:''}}
+function expQ(i){
+  if(i%3===2){const t=['amp','ang','meas'][((i/3)|0)%3],a=pick(t==='meas'?ST:ST.slice(2));
+    if(t==='amp')return{t,kind:'Amplitudes',ans:a,pts:100,prompt:`This qubit is written as <span class="k">${a.amp}</span>. Which state is that? Roll into its hole.`,ex:`<p>Equal-size amplitudes put the state on the equator. The phase on |1⟩ (1, i, −1 or −i) turns it to φ = 0°, 90°, 180° or 270°. Here φ = ${deg(a.ph)}, so ${K(a)}.</p>`};
+    if(t==='ang')return{t,kind:'Angles',ans:a,pts:100,prompt:`This qubit points at θ = 90°, φ = ${deg(a.ph)}. Which state is that? Roll into its hole.`,ex:`<p>θ = 90° tilts the arrow from ${K(byK['0'])} down to the equator. φ then turns it around the z-axis from ${K(byK['+'])} toward ${K(byK['+i'])}; ${deg(a.ph)} reaches ${K(a)}.</p>`};
+    return{t,kind:'Measurement',ans:a,pts:100,prompt:`Clue: ${a.mp} Which state is it? Roll into its hole.`,ex:`<p>A state that gives the same result every time sits on that measurement's axis, at the matching end — that's ${K(a)}.</p>`}}
+  const len=i<2?2:i<5?3:4,start=pick(ST),gates=[],lines=[];let s=start;
+  for(let n=0;n<len;n++){const g=pick(EXP_GATES);gates.push(g);const nx=apply(s,g);lines.push(`<li>${Gt(g)} ${G[g].d}: ${K(s)} → ${K(nx)}${s===nx?' (on the axis, so it stays put)':''}</li>`);s=nx}
+  return{t:'seq',kind:`Gate card · ${len} gates`,ans:s,pts:50*len,start,gates,prompt:`Your qubit starts at ${K(start)}. Gates turn it: ${gates.map(Gt).join(' then ')}. Which state does it end up in? Roll into that hole.`,ex:`<ol>${lines.join('')}</ol>`}}
+
+/* ---------- the math popup ---------- */
+const s2=S2,C=(r,i=0)=>[r,i],cm=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],ca=(a,b)=>[a[0]+b[0],a[1]+b[1]],cdiv=(a,b)=>{const d=b[0]**2+b[1]**2;return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+const e8=k=>C(Math.cos(k*PI/4),Math.sin(k*PI/4));
+const MAT={X:[[C(0),C(1)],[C(1),C(0)]],Y:[[C(0),C(0,-1)],[C(0,1),C(0)]],Z:[[C(1),C(0)],[C(0),C(-1)]],H:[[C(s2),C(s2)],[C(s2),C(-s2)]],S:[[C(1),C(0)],[C(0),C(0,1)]],'S†':[[C(1),C(0)],[C(0),C(0,-1)]],T:[[C(1),C(0)],[C(0),e8(1)]],'T†':[[C(1),C(0)],[C(0),e8(7)]]};
+const MTXT={X:[['0','1'],['1','0']],Y:[['0','−i'],['i','0']],Z:[['1','0'],['0','−1']],H:[['1','1'],['1','−1']],S:[['1','0'],['0','i']],'S†':[['1','0'],['0','−i']],T:[['1','0'],['0','e<sup>iπ/4</sup>']],'T†':[['1','0'],['0','e<sup>−iπ/4</sup>']]};
+const PHS=['1','e<sup>iπ/4</sup>','i','e<sup>i3π/4</sup>','−1','e<sup>i5π/4</sup>','−i','e<sup>i7π/4</sup>'];
+function fmtC(z){const m=Math.hypot(...z);if(m<1e-6)return'0';const k=((Math.round(Math.atan2(z[1],z[0])/(PI/4))%8)+8)%8,p=PHS[k];
+  if(Math.abs(m-1)<1e-6)return p;if(Math.abs(m-s2)<1e-6)return p==='1'?'1/√2':p==='−1'?'−1/√2':`${p}/√2`;return m.toFixed(2)}
+const vecOf=s=>s.th<1e-6?[C(1),C(0)]:Math.abs(s.th-PI)<1e-6?[C(0),C(1)]:[C(s2),cm(C(s2),C(Math.cos(s.ph),Math.sin(s.ph)))];
+const mul=(M,v)=>[ca(cm(M[0][0],v[0]),cm(M[0][1],v[1])),ca(cm(M[1][0],v[0]),cm(M[1][1],v[1]))];
+const col=v=>`<span class="mx" style="grid-template-columns:auto">${v.map(z=>`<span>${typeof z==='string'?z:fmtC(z)}</span>`).join('')}</span>`;
+const sq=M=>`<span class="mx" style="grid-template-columns:auto auto">${M.flat().map(x=>`<span>${x}</span>`).join('')}</span>`;
+const pct=v=>Math.round(Math.hypot(...v[0])**2*100)+'%';
+const GC={X:'<b>Bit flip.</b> X swaps the amounts of |0⟩ and |1⟩ — the quantum version of a NOT gate. On the sphere it is a 180° turn about the x-axis.',
+ Y:'<b>Bit flip and phase flip at once.</b> Y swaps |0⟩ and |1⟩ and also adds a relative sign (and a factor of i). On the sphere it is a 180° turn about the y-axis.',
+ Z:'<b>Phase flip.</b> Z leaves |0⟩ alone and multiplies |1⟩ by −1. The chances of measuring 0 or 1 don’t change — only the relative phase does, which you would see by measuring in the X basis instead. On the sphere: 180° about z.',
+ H:'<b>Change of basis.</b> H turns a definite 0 or 1 into an equal superposition, and an equal superposition back into a definite 0 or 1. It is how you move information between the Z and X bases. On the sphere: 180° about the line halfway between x and z.',
+ S:'<b>Quarter phase.</b> S multiplies |1⟩ by i. Measurement odds in Z stay the same; the arrow swings 90° around the equator.',
+ 'S†':'<b>Quarter phase backwards.</b> S† multiplies |1⟩ by −i, undoing S. The arrow swings −90° around the equator.',
+ T:'<b>Eighth phase.</b> T multiplies |1⟩ by e<sup>iπ/4</sup>. Odds in Z are unchanged; the arrow swings 45° around the equator. T is what lets quantum computers reach states between the six main ones.',
+ 'T†':'<b>Eighth phase backwards.</b> T† multiplies |1⟩ by e<sup>−iπ/4</sup>, undoing T: a −45° swing around the equator.'};
+function stepHTML(i,g,a,b){const v=vecOf(a),w=mul(MAT[g],v),vb=vecOf(b),j=Math.hypot(...vb[0])>.1?0:1,c=cdiv(w[j],vb[j]),cs=fmtC(c),same=pct(v)===pct(w);
+  return `<div class="step"><h4>Step ${i}: ${Gt(g)} takes ${K(a)} → ${K(b)}</h4>
+  <p>${GC[g]}</p>
+  <p class="pr">Chance of measuring 0: ${pct(v)} → ${pct(w)}${a===b?' — the state didn’t move at all: it sits on this gate’s turning axis.':same?' — unchanged, so this gate only changed the relative phase.':' — the measurement odds really changed.'}</p>
+  <details class="sm"><summary>Show the math</summary>
+  <div class="eq">${g}${K(a)} = ${g==='H'?'<span>1/√2</span>':''}${sq(MTXT[g])} ${col(v)} = ${col(w)} = ${cs==='1'?'':`<span>${cs}</span>`}${K(b)}</div>
+  <p class="pr">Multiply the gate’s matrix by the state’s column of amplitudes (top = amount of |0⟩, bottom = amount of |1⟩).</p>
+  ${cs!=='1'?`<p class="note">The extra factor ${cs} multiplies the whole state. That is a <b>global phase</b>: no measurement can detect it, so this is just ${K(b)} and the arrow points straight at it.</p>`:''}</details></div>`}
+function stateHTML(s,title){const v=vecOf(s),pole=s.th<1e-6||Math.abs(s.th-PI)<1e-6;
+  return `<h3>${title}: ${K(s)}</h3><div class="step">
+  <p>${pole?`A pole is a definite answer: measuring always gives ${s.th<1e-6?0:1}. There is no phase to speak of here, which is why φ doesn’t matter at the poles.`:
+   `Equal amounts of |0⟩ and |1⟩ put it on the equator, so measuring 0 or 1 is a coin flip. What sets it apart from the other equator states is its phase — invisible to that 0/1 measurement, but it decides where the arrow points around the equator, and so what an X or Y measurement would give.`}</p>
+  <p class="pr">Measure 0/1: 0 with chance ${pct(v)}, 1 with chance ${Math.round(Math.hypot(...v[1])**2*100)}%.</p>
+  <details class="sm"><summary>Show the math</summary>
+  <div class="eq">|ψ⟩ = cos(θ/2)|0⟩ + e<sup>iφ</sup> sin(θ/2)|1⟩</div>
+  <div class="eq">θ = ${deg(s.th)}${pole?'':`, φ = ${deg(s.ph)}`} &nbsp;⇒&nbsp; ${col(v)} = <span>${s.amp}</span></div>
+  ${pole?'':`<p class="pr">The phase on |1⟩ is e<sup>iφ</sup> = ${PHS[Math.round(s.ph/(PI/4))%8]}. Each probability is the amplitude’s size squared: (1/√2)² = 1/2.</p>`}</details></div>`}
+function stepsHTML(start,gates,next_){let s=start,h='';gates.forEach((g,i)=>{const n=next_(s,g);h+=stepHTML(i+1,g,s,n);s=n});return h}
+
+/* ---------- 3D lane ---------- */
+const cv=$('lane'),ctx=cv.getContext('2d');let sc=1;
+const LW=400,LH=500;
+const fitL=()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.height*d));sc=cv.width/LW};
+const roL=new ResizeObserver(fitL);roL.observe(cv);
+const CAM=[0,0.62,0],F=640;
+const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const FW=nrm(sub([0,0.3,2.7],CAM)),RT=nrm(cross([0,1,0],FW)),UP=cross(FW,RT);
+const P=p=>{const d=sub(p,CAM),z=Math.max(0.05,dot(d,FW));return[LW/2+F*dot(d,RT)/z,LH/2-F*dot(d,UP)/z,z]};
+const SB=Math.sin(55*PI/180),CB=Math.cos(55*PI/180);
+const laneZ=Y=>1.25+(640-Y)*0.00431,laneX=X=>(X-200)*0.0025,rampH=Y=>Y<396?0.1*((396-Math.max(Y,350))/46)**2:0;
+const board=(X,Y)=>{const v=(330-Y)*0.0025;return[(X-200)*0.0025,0.12+v*SB,2.62+v*CB]};
+const lane3=(X,Y,r=0)=>[laneX(X),rampH(Y)+r,laneZ(Y)];
+function poly(pts,fill){ctx.beginPath();pts.forEach((p,i)=>{const s=P(p);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])});ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+function bcircle(X,Y,r,n=28){ctx.beginPath();for(let i=0;i<=n;i++){const a=i/n*2*PI,s=P(board(X+Math.cos(a)*r,Y+Math.sin(a)*r));i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])}}
+
+const BR=12,START=[200,640];
+function sim(vx,vy){let x=START[0],y=START[1];const pts=[],dt=1/120,f=Math.exp(-0.6*dt);
+  for(let n=0;n<3000;n++){x+=vx*dt;y+=vy*dt;vx*=f;vy*=f;
+    if(x<40+BR){x=2*(40+BR)-x;vx=-vx*0.8}if(x>360-BR){x=2*(360-BR)-x;vx=-vx*0.8}
+    pts.push([x,y]);
+    if(y<=350){const s=Math.hypot(vx,vy),d=s*0.35;return{pts,air:true,from:[x,y],to:[x+vx/s*d,y+vy/s*d]}}
+    if(Math.hypot(vx,vy)<30||y>700)break}
+  return{pts,air:false}}
+function land(x,y){if(y<30)y=30+(30-y)*0.4;let hit=null,bd=1e9;for(const h of HOLES[mode]){const d=Math.hypot(h.X-x,h.Y-y);if(d<h.r+8&&d<bd){bd=d;hit=h}}return{x,y,hit}}
+
+/* ---------- game state ---------- */
+let mode='beg',round=0,score=0,streak=0,correct=0,ph='pick',aim=null,pred=null,run=null,t=0,drag=null,hint='',banner=null,kA=0,kP=90,clock=0,lastHole=null;
+let charging=false,mT=0,cx0=0,kA0=0;
+let B=null,Q=null,wob=false,history=[],shown=0,tick=0,flash=0;
+let ball={p:lane3(...START,0.035),s:1,a:1,show:true};
+const best={beg:0,exp:0,ins:0};try{best.ins=+localStorage.getItem('bb-best-ins')||0;best.beg=+localStorage.getItem('bb-best-beg')||0;best.exp=+localStorage.getItem('bb-best-exp')||0}catch(e){}
+
+function updPred(){pred=null;if(!$('guide').checked||!aim)return;const L=Math.hypot(aim[0],aim[1]);if(aim[1]>-8||L<15)return;const r=sim(aim[0]*8,aim[1]*8);if(r.air)r.l=land(...r.to);pred=r}
+function launch(){if(!aim)return;const L=Math.hypot(aim[0],aim[1]);if(aim[1]>-8||L<15){aim=null;pred=null;hint='Pull back toward you, then let go';return}
+  const w=wob?1:0,an=Math.atan2(aim[1],aim[0])+(Math.random()-.5)*0.06*w,sp=L*8*(1+(Math.random()-.5)*0.06*w);
+  run=sim(Math.cos(an)*sp,Math.sin(an)*sp);if(run.air)run.l=land(...run.to);ph='roll';t=0;aim=null;pred=null;hint=''}
+
+const meterOf=t=>{const f=(t/3.2)%1;return f<.5?f*2:2-f*2};
+function chargeAim(){const L=20+meterOf(mT)*130;aim=[Math.sin(kA*PI/180)*L,-Math.cos(kA*PI/180)*L]}
+function update(dt){clock+=dt;const r=0.035;if(charging&&ph==='ready'){mT+=dt;chargeAim();updPred()}flash=Math.max(0,flash-dt*3);if(shown<score){tick+=dt;if(tick>(reduce?.02:.09)){tick=0;shown=Math.min(score,shown+50);flash=1}}else if(shown>score)shown=score;
+  if(ph==='roll'){t+=dt;const i=Math.floor(t*120);if(i>=run.pts.length){t=0;run.stop=run.pts[run.pts.length-1]||START;ph=run.air?'air':'back'}else ball.p=lane3(...run.pts[i],r)}
+  else if(ph==='air'){t+=dt;const f=Math.min(t/0.65,1),A=lane3(...run.from,r),Bp=board(run.l.x,run.l.y);Bp[1]+=r;ball.p=A.map((x,i)=>x+(Bp[i]-x)*f);ball.p[1]+=Math.sin(PI*f)*0.2;if(f>=1){t=0;ph=run.l.hit?'drop':'miss'}}
+  else if(ph==='drop'){t+=dt;const f=Math.min(t/0.4,1),h=run.l.hit,x=run.l.x+(h.X-run.l.x)*f,y=run.l.y+(h.Y-run.l.y)*f,p=board(x,y);p[1]+=r*(1-f);ball.p=p;ball.s=1-.5*f;if(f>=1){ball.show=false;sunk(h)}}
+  else if(ph==='miss'){t+=dt;const f=Math.min(t/0.7,1),y=run.l.y+(335-run.l.y)*f,p=board(Math.min(370,Math.max(30,run.l.x)),Math.min(330,y));p[1]+=r;ball.p=p;ball.a=1-f;if(f>=1){ball.show=false;sunk(null)}}
+  else if(ph==='back'){t+=dt;const f=Math.min(t/0.7,1);ball.p=lane3(run.stop[0]+(START[0]-run.stop[0])*f,run.stop[1]+(START[1]-run.stop[1])*f,r);if(f>=1){ph='ready';hint='Too soft — that one was free. Pull further.'}}
+}
+function resetBall(){ball={p:lane3(...START,0.035),s:1,a:1,show:true}}
+
+function drawLane(){
+  ctx.setTransform(sc,0,0,sc,0,0);
+  let g=ctx.createLinearGradient(0,0,0,LH);g.addColorStop(0,'#24090b');g.addColorStop(1,'#120607');ctx.fillStyle=g;ctx.fillRect(0,0,LW,LH);
+  // cabinet sides & back
+  for(const sx of [-1,1])poly([[.5*sx,0,.9],[.5*sx,.09,.9],[.5*sx,.09,2.25],[.5*sx,1.05,2.6],[.5*sx,1.05,3.08],[.5*sx,0,3.08]],sx<0?'#8d2019':'#7a1a15');
+  poly([[-.5,.73,3.06],[.5,.73,3.06],[.5,1.1,3.06],[-.5,1.1,3.06]],'#3a1012');
+  const m=P([0,.93,3.06]);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='26px Bungee,Impact,sans-serif';ctx.fillStyle='#ffd38a';ctx.shadowColor='#ffb347';ctx.shadowBlur=12;ctx.fillText('BLOCH BALL',m[0],m[1]);ctx.shadowBlur=0;
+  for(let i=0;i<14;i++){const p=P([-.42+i*.0646,.78,3.06]);ctx.fillStyle=(Math.floor(clock*4)+i)%2?'#ffd38a':'#7a3b1c';ctx.beginPath();ctx.arc(p[0],p[1],2.4,0,2*PI);ctx.fill()}
+  // board
+  poly([board(20,330),board(380,330),board(380,22),board(20,22)],'#5a1a17');
+  if(mode==='exp'){ctx.strokeStyle='rgba(47,212,199,.5)';ctx.lineWidth=1.4;bcircle(200,178,120,48);ctx.stroke();
+    ctx.beginPath();for(let i=0;i<=48;i++){const a=i/48*2*PI,s=P(board(200+Math.cos(a)*120,178+Math.sin(a)*57.7));i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])}ctx.stroke()}
+  else if(mode==='ins'){ctx.strokeStyle='rgba(255,110,232,.45)';ctx.lineWidth=1.4;ctx.beginPath();for(let i=0;i<=48;i++){const a=i/48*2*PI,q=P(board(200+Math.sin(a)*145,180+Math.cos(a)*80));i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke();
+    const a=P(board(200,38)),b=P(board(200,318));ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.setLineDash([])}
+  else{ctx.strokeStyle='rgba(255,211,138,.25)';ctx.lineWidth=1.2;for(const r of [70,120,165]){bcircle(200,175,r,48);ctx.stroke()}}
+  for(const h of HOLES[mode]){
+    g=ctx.createLinearGradient(0,P(board(h.X,h.Y-h.r-(h.rim||6)))[1],0,P(board(h.X,h.Y+h.r+(h.rim||6)))[1]);g.addColorStop(0,'#f6d48d');g.addColorStop(1,'#a8742f');bcircle(h.X,h.Y,h.r+(h.rim||6));ctx.fillStyle=g;ctx.fill();
+    bcircle(h.X,h.Y,h.r);ctx.fillStyle='#0c0405';ctx.fill();
+    if(banner&&h===lastHole){bcircle(h.X,h.Y,h.r*.45);ctx.fillStyle='rgba(240,224,198,.7)';ctx.fill()}
+    if(mode!=='beg'&&ph==='result'&&Q&&h.s===Q.ans){ctx.strokeStyle=`rgba(47,212,199,${.6+.4*Math.sin(clock*6)})`;ctx.lineWidth=4;bcircle(h.X,h.Y,h.r+10);ctx.stroke()}
+    let lp,txt,size;
+    if(mode==='beg'){lp=P(board(h.X,h.Y-h.r-22));txt=h.g;size=26}else{lp=P(board(h.X+h.s.lo[0],h.Y+h.s.lo[1]));txt=h.s.lbl||h.s.ket;size=mode==='ins'?16:19}
+    ctx.font=mode==='beg'?`${size*3/lp[2]}px Bungee,Impact,sans-serif`:`600 ${size*3/lp[2]}px "Cambria Math","STIX Two Math",Georgia,serif`;
+    ctx.textAlign=mode==='beg'?'center':h.s.lo[2];ctx.fillStyle=mode==='beg'?G[h.g].c:h.s.nw?'#ffd38a':'#fff';ctx.fillText(txt,lp[0],lp[1])}
+  // gap, ramp, lane, rails
+  poly([[-.45,.02,2.5],[.45,.02,2.5],[.45,.12,2.62],[-.45,.12,2.62]],'#0d0405');
+  for(let i=0;i<6;i++){const y0=396-i*46/6,y1=396-(i+1)*46/6,c=Math.round(150+i*14);poly([lane3(40,y0),lane3(360,y0),lane3(360,y1),lane3(40,y1)],`rgb(${c+60},${c},${c-80})`)}
+  const near=P([0,0,1]),far=P([0,0,2.3]);g=ctx.createLinearGradient(0,near[1],0,far[1]);g.addColorStop(0,'#ebc08a');g.addColorStop(1,'#b98047');
+  poly([[-.4,0,.9],[.4,0,.9],[.4,0,2.3],[-.4,0,2.3]],g);
+  ctx.strokeStyle='rgba(110,60,20,.25)';ctx.lineWidth=1;for(let x=-.3;x<.31;x+=.1){const a=P([x,0,.9]),b=P([x,0,2.3]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
+  for(const sx of [-1,1]){poly([[.4*sx,0,.9],[.4*sx,.07,.9],[.4*sx,.07,2.5],[.4*sx,0,2.5]],'#b52a22');poly([[.4*sx,.07,.9],[.5*sx,.09,.9],[.5*sx,.09,2.5],[.4*sx,.07,2.5]],'#d8473a')}
+  const sm=P(lane3(...START));ctx.strokeStyle='rgba(90,40,10,.4)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(sm[0],sm[1],F*.05/sm[2],F*.018/sm[2],0,0,2*PI);ctx.stroke();
+  // prediction & aim
+  if(pred){ctx.fillStyle='rgba(60,25,5,.6)';for(let i=0;i<pred.pts.length;i+=6){const s=P(lane3(...pred.pts[i]));ctx.beginPath();ctx.arc(s[0],s[1],Math.max(1.2,4/s[2]),0,2*PI);ctx.fill()}
+    if(pred.air){const A=lane3(...pred.from,.035),Bp=board(pred.l.x,pred.l.y);ctx.strokeStyle='rgba(255,255,255,.7)';ctx.setLineDash([4,5]);ctx.lineWidth=1.6;ctx.beginPath();for(let i=0;i<=16;i++){const f=i/16,p=A.map((x,j)=>x+(Bp[j]-x)*f);p[1]+=Math.sin(PI*f)*.2;const s=P(p);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])}ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='#fff';ctx.lineWidth=2.2;bcircle(pred.l.x,pred.l.y,11,20);ctx.stroke()}}
+  if(mode!=='beg'&&ph==='ready'){const a=kA*PI/180,ux=Math.sin(a),uy=-Math.cos(a),m=charging?meterOf(mT):0,N=10,cols=['#2ecc71','#5fd35a','#8fdb43','#c2e22e','#f2e41c','#ffc414','#ff9a14','#ff6c1a','#ff4020','#ff1f2d'];
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(let i=0;i<N;i++){const d=34+i*13,on=charging&&i<Math.ceil(m*N),q=(dd,w)=>P(lane3(START[0]+ux*dd-uy*w,START[1]+uy*dd+ux*w));
+      const l=q(d-5,13-i*.3),tp=q(d+5,0),rr=q(d-5,-13+i*.3);ctx.strokeStyle=on?cols[i]:'rgba(255,255,255,.35)';ctx.lineWidth=on?5:3;
+      ctx.save();if(on){ctx.shadowColor=cols[i];ctx.shadowBlur=8}ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(tp[0],tp[1]);ctx.lineTo(rr[0],rr[1]);ctx.stroke();ctx.restore()}}
+  if(mode==='beg'&&aim&&ph==='ready'){const L=Math.hypot(aim[0],aim[1]);if(L>2){const ux=aim[0]/L,uy=aim[1]/L,len=30+L*.8,a=P(lane3(...START)),b=P(lane3(START[0]+ux*len,START[1]+uy*len));
+      ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b[0],b[1],5,0,2*PI);ctx.fill()}
+    const p=Math.min(L/150,1);ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(10,LH-190,12,170);ctx.fillStyle=p>.9?'#ff8a80':'#2fd4c7';ctx.fillRect(10,LH-20-170*p,12,170*p)}
+  // ball
+  if(ball.show&&ph!=='pick'){const s=P(ball.p),r=F*.035/s[2]*ball.s;ctx.save();ctx.globalAlpha=ball.a;
+    g=ctx.createRadialGradient(s[0]-r*.35,s[1]-r*.4,r*.1,s[0],s[1],r);g.addColorStop(0,'#fff');g.addColorStop(.55,'#efe0c6');g.addColorStop(1,'#9c7b50');ctx.fillStyle=g;ctx.beginPath();ctx.arc(s[0],s[1],r,0,2*PI);ctx.fill();ctx.restore()}
+  // scoreboard + ball rack
+  if(ph!=='pick'){ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#0b0304';ctx.beginPath();ctx.roundRect(112,6,176,56,10);ctx.fill();ctx.strokeStyle='#c99545';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#ffd38a';ctx.font='600 10px Rubik,sans-serif';ctx.fillText('SCORE',200,16);
+    ctx.font='34px "Share Tech Mono",monospace';ctx.fillStyle='rgba(255,90,60,.12)';ctx.fillText('888888',200,40);
+    ctx.save();ctx.shadowColor='#ff5a3c';ctx.shadowBlur=8+10*flash;ctx.fillStyle=flash>.5?'#ffb199':'#ff5a3c';ctx.fillText(String(shown).padStart(6,'0'),200,40);ctx.restore();
+    const inHand=['ready','roll','air','drop','miss','back'].includes(ph);
+    const n=ph==='over'?0:mode==='beg'?(B?B.balls-(inHand?1:0):0):ROUNDS[mode]-round-1;
+    g=ctx.createLinearGradient(364,0,396,0);g.addColorStop(0,'#3a1a0c');g.addColorStop(.5,'#6b3a1c');g.addColorStop(1,'#3a1a0c');
+    ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(364,LH-222,32,212,14);ctx.fill();ctx.strokeStyle='#c99545';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle='#ffd38a';ctx.font='600 10px Rubik,sans-serif';ctx.fillText('BALLS',380,LH-232);
+    for(let i=0;i<Math.max(0,n);i++){const y=LH-24-i*24,r=10;g=ctx.createRadialGradient(377,y-4,1,380,y,r);g.addColorStop(0,'#fff');g.addColorStop(.55,'#efe0c6');g.addColorStop(1,'#9c7b50');ctx.fillStyle=g;ctx.beginPath();ctx.arc(380,y,r,0,2*PI);ctx.fill()}}
+  // text
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  if(ph==='ready'&&!aim&&!charging){ctx.fillStyle='rgba(60,25,5,.85)';ctx.font='600 15px Rubik,sans-serif';ctx.fillText(hint||(mode!=='beg'?'Hold to charge · slide to aim · let go':'Press, pull back toward you, release'),200,LH-26)}
+  if(ph==='turn'){ctx.fillStyle='rgba(20,8,8,.8)';ctx.beginPath();ctx.roundRect(70,LH-56,260,38,19);ctx.fill();ctx.fillStyle='#ffd38a';ctx.font='600 15px Rubik,sans-serif';ctx.fillText('Watch the Bloch sphere →',200,LH-37)}
+  if(banner){ctx.fillStyle='rgba(20,8,8,.9)';ctx.beginPath();ctx.roundRect(40,330,320,124,18);ctx.fill();
+    ctx.fillStyle=banner.ok?'#5fe39a':'#ff8a80';ctx.font='28px Bungee,Impact,sans-serif';ctx.fillText(banner.big,200,364);
+    ctx.fillStyle='#fff';ctx.font='500 17px Rubik,sans-serif';ctx.fillText(banner.sub,200,400);
+    ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='14px Rubik,sans-serif';ctx.fillText(banner.tap,200,430)}
+}
+
+/* ---------- Bloch sphere ---------- */
+const sv=$('sph'),sx=sv.getContext('2d');
+const fitS=()=>{const r=sv.getBoundingClientRect(),d=devicePixelRatio||1;sv.width=Math.max(1,Math.round(r.width*d));sv.height=Math.max(1,Math.round(r.height*d))};
+const roS=new ResizeObserver(fitS);roS.observe(sv);
+const VIEW0={yaw:-35*PI/180,pitch:18*PI/180},view={...VIEW0};
+const SA={v:[0,0,1],base:[0,0,1],steps:[],t:0,path:[],show:true,target:null,active:null,last:null,done:null};
+function sp(v,c,R){const a=view.yaw,e=view.pitch,x1=v[0]*Math.cos(a)-v[1]*Math.sin(a),y1=v[0]*Math.sin(a)+v[1]*Math.cos(a);return[c[0]+R*y1,c[1]-R*(v[2]*Math.cos(e)-x1*Math.sin(e)),x1*Math.cos(e)+v[2]*Math.sin(e)]}
+function sphereSet(v,target){SA.v=v?v.slice():[0,0,1];SA.show=!!v;SA.steps=[];SA.path=[];SA.target=target||null;SA.active=null}
+function sphereRun(v,steps,done){SA.last={v:v.slice(),steps:steps.slice()};SA.base=v.slice();SA.v=v.slice();SA.steps=steps.slice();SA.t=0;SA.path=[v.slice()];SA.show=true;SA.done=done||null;$('replay').disabled=true;if(!steps.length)endRun()}
+function endRun(){SA.active=null;$('replay').disabled=!SA.last;const d=SA.done;SA.done=null;if(d)d()}
+function updateSphere(dt){if(!SA.steps.length)return;const st=SA.steps[0];SA.active=st;$('cap').textContent=st.cap;
+  SA.t+=dt/(reduce?.3:st.dur);const f=Math.min(SA.t,1),e=f<.5?2*f*f:1-((-2*f+2)**2)/2;SA.v=rod(SA.base,st.ax,st.a*e);SA.path.push(SA.v);
+  if(SA.t>=1){SA.base=SA.v.map(x=>Math.round(x*1e6)/1e6);SA.steps.shift();SA.t=0;if(!SA.steps.length)endRun()}}
+function arrow(c,R,v,col,w,dash){const p=sp(v,c,R);sx.strokeStyle=col;sx.lineWidth=w;sx.lineCap='round';sx.setLineDash(dash||[]);sx.beginPath();sx.moveTo(c[0],c[1]);sx.lineTo(p[0],p[1]);sx.stroke();sx.setLineDash([]);return p}
+function drawS(){const w=sv.width,h=sv.height;if(w<2)return;const d=w/320,c=[w/2,h*.5],R=w*.32;
+  sx.setTransform(1,0,0,1,0,0);sx.clearRect(0,0,w,h);
+  let g=sx.createRadialGradient(c[0]-R*.35,c[1]-R*.35,R*.1,c[0],c[1],R);g.addColorStop(0,'rgba(47,212,199,.24)');g.addColorStop(1,'rgba(47,212,199,.04)');sx.fillStyle=g;sx.beginPath();sx.arc(c[0],c[1],R,0,2*PI);sx.fill();
+  sx.strokeStyle='rgba(47,212,199,.45)';sx.lineWidth=1.2*d;sx.stroke();
+  for(const circ of [t=>[Math.cos(t),Math.sin(t),0],t=>[Math.cos(t),0,Math.sin(t)],t=>[0,Math.cos(t),Math.sin(t)]]){let prev=null;for(let i=0;i<=72;i++){const p=sp(circ(i/72*2*PI),c,R);if(prev){sx.strokeStyle=p[2]>0?'rgba(47,212,199,.55)':'rgba(47,212,199,.18)';sx.beginPath();sx.moveTo(prev[0],prev[1]);sx.lineTo(p[0],p[1]);sx.stroke()}prev=p}}
+  sx.lineWidth=1*d;for(const ax of [[1,0,0],[0,1,0],[0,0,1]]){const a=sp(ax,c,R),b=sp(ax.map(x=>-x),c,R);sx.strokeStyle='rgba(255,255,255,.2)';sx.beginPath();sx.moveTo(a[0],a[1]);sx.lineTo(b[0],b[1]);sx.stroke()}
+  if(mode==='ins'){sx.strokeStyle='rgba(255,211,138,.25)';sx.lineWidth=1*d;for(const a of [PI/4,3*PI/4]){sx.beginPath();for(let i=0;i<=72;i++){const t=i/72*2*PI,q=sp([Math.cos(t)*Math.cos(a),Math.cos(t)*Math.sin(a),Math.sin(t)],c,R);i?sx.lineTo(q[0],q[1]):sx.moveTo(q[0],q[1])}sx.stroke()}
+    for(const s of EQ){const q=sp(s.v,c,R);sx.fillStyle=s.nw?'#ffd38a':'rgba(47,212,199,.9)';sx.beginPath();sx.arc(q[0],q[1],2.6*d,0,2*PI);sx.fill()}}
+  const showAxes=$('axes').checked,act=SA.active;
+  const gl=mode==='beg'?BEG_GATES:mode==='ins'?INS_GATES:EXP_GATES,seen=new Set();
+  for(const gname of gl){const gg=G[gname],key=gg.ax.join();if(seen.has(key))continue;seen.add(key);
+    const on=act&&act.ax.join()===key;if(!showAxes&&!on)continue;const a=sp(gg.ax.map(x=>x*1.3),c,R),b=sp(gg.ax.map(x=>-x*1.3),c,R);
+    sx.strokeStyle=gg.c;sx.globalAlpha=on?1:.55;sx.lineWidth=(on?3.5:1.8)*d;sx.beginPath();sx.moveTo(a[0],a[1]);sx.lineTo(b[0],b[1]);sx.stroke();
+    sx.fillStyle=gg.c;sx.font=`700 ${13*d}px Rubik,sans-serif`;sx.textAlign='center';sx.textBaseline='middle';const lab=key==='0,0,1'?(mode==='beg'?'Z':mode==='exp'?'Z, S':'Z, S, T'):gname;const lp=sp(gg.ax.map(x=>x*1.42),c,R);sx.fillText(lab,lp[0],lp[1]);sx.globalAlpha=1}
+  sx.fillStyle='#f3e9e6';sx.font=`600 ${15*d}px "Cambria Math","STIX Two Math",Georgia,serif`;sx.textAlign='center';sx.textBaseline='middle';
+  for(const s of (mode==='ins'?IS:ST)){const p=sp(s.v.map(x=>x*1.17),c,R);sx.globalAlpha=p[2]<-.2?.55:1;sx.fillStyle=s.nw?'#ffd38a':'#f3e9e6';sx.fillText(s.lbl||s.ket,p[0],p[1])}sx.globalAlpha=1;sx.fillStyle='#f3e9e6';
+  if(SA.target){const p=arrow(c,R,SA.target.v,'rgba(255,255,255,.85)',2.5*d,[5*d,5*d]);sx.strokeStyle='#fff';sx.lineWidth=2*d;sx.beginPath();sx.arc(p[0],p[1],10*d+Math.sin(clock*4)*2*d,0,2*PI);sx.stroke()}
+  if(SA.path.length>1){sx.strokeStyle='rgba(255,211,138,.9)';sx.lineWidth=2.5*d;sx.beginPath();SA.path.forEach((v,i)=>{const p=sp(v,c,R);i?sx.lineTo(p[0],p[1]):sx.moveTo(p[0],p[1])});sx.stroke()}
+  if(SA.show){const pu=reduce?.5:.5+.5*Math.sin(clock*3.2),tr=(6.5+sp(SA.v,c,R)[2]*1.5)*d;
+    arrow(c,R,SA.v,'rgba(12,3,8,.9)',9*d);
+    sx.save();sx.shadowColor=`rgba(255,61,240,${.35+.45*pu})`;sx.shadowBlur=(6+12*pu)*d;
+    const p=arrow(c,R,SA.v,'#ff3df0',4.5*d);sx.fillStyle='#ff3df0';sx.beginPath();sx.arc(p[0],p[1],tr+2*pu*d,0,2*PI);sx.fill();sx.restore();
+    sx.fillStyle='#fff';sx.beginPath();sx.arc(p[0],p[1],tr*.4,0,2*PI);sx.fill();sx.beginPath();sx.arc(c[0],c[1],3*d,0,2*PI);sx.fill()}
+  else{sx.fillStyle='#ffd38a';sx.font=`${60*d}px Bungee,Impact,sans-serif`;sx.fillText('?',c[0],c[1]+4*d)}}
+function readout(s,label){$('ro').innerHTML=s?`${label||'Now'}: <span class="k">${s.amp}</span> · θ = ${deg(s.th)} · φ = ${s.th%PI<0.01?'any (pole)':deg(s.ph)} · chance of 0: ${s.p0}`:'Mystery state — roll the ball to reveal it.'}
+let sd=null;
+sv.addEventListener('pointerdown',e=>{sd=[e.clientX,e.clientY];sv.setPointerCapture(e.pointerId)});
+sv.addEventListener('pointermove',e=>{if(!sd)return;view.yaw+=(e.clientX-sd[0])*0.01;view.pitch=Math.max(-1.3,Math.min(1.3,view.pitch+(e.clientY-sd[1])*0.01));sd=[e.clientX,e.clientY]});
+sv.addEventListener('pointerup',()=>sd=null);sv.addEventListener('pointercancel',()=>sd=null);
+$('resetv').addEventListener('click',()=>Object.assign(view,VIEW0));
+$('replay').addEventListener('click',()=>{const l=SA.last;if(l)sphereRun(l.v,l.steps,null)});
+
+/* ---------- flow ---------- */
+const stepFor=(g,dur)=>({ax:G[g].ax,a:G[g].a,dur,cap:`${g}: ${G[g].d}`});
+function hud(){$('score').textContent=score;$('best').textContent=best[mode];$('rlab').textContent=mode==='beg'?'Target':'Card';$('rno').textContent=Math.min(round+1,ROUNDS[mode])+'/'+ROUNDS[mode];
+  $('blab').textContent=mode==='beg'?'Balls left':'Streak';$('balls').textContent=mode==='beg'?(B?B.balls:'–'):streak;
+  $('lvBeg').setAttribute('aria-pressed',mode==='beg');$('lvExp').setAttribute('aria-pressed',mode==='exp');$('lvIns').setAttribute('aria-pressed',mode==='ins')}
+function startGame(m){mode=m;round=0;score=0;shown=0;streak=0;correct=0;history=[];$('pick').hidden=true;wob=false;$('guide').checked=true;$('axes').checked=m==='beg';newRound();cv.focus({preventScroll:true})}
+function newRound(){$('mathb').hidden=true;mathTok++;$('goal').hidden=mode==='beg';$('help').hidden=mode==='beg';$('help').open=false;charging=false;ph='ready';aim=null;pred=null;banner=null;lastHole=null;hint='';resetBall();$('fb').hidden=true;SA.last=null;$('replay').disabled=true;
+  if(mode==='beg'){B=begRound(round,B?B.start.k+B.target.k:'');B.cur=B.start;B.used=[];B.balls=B.par+3;
+    $('kind').textContent=`Beginner · par ${B.par}`;$('prompt').innerHTML=`Steer the qubit from ${K(B.start)} to ${K(B.target)}. Sink gate holes to turn it.`;
+    sphereSet(B.start.v,B.target);$('cap').textContent='Dashed arrow = target. Each gate you sink turns the pink arrow.';readout(B.start);begStatus('')}
+  else{Q=mode==='ins'?insQ(round):expQ(round);$('kind').textContent=`${LVN[mode]} · ${Q.kind}`;$('helpt').innerHTML=(mode==='ins'?HELP_INS:HELP)[Q.t];$('prompt').innerHTML=Q.prompt;$('status').innerHTML='';
+    if(Q.start){sphereSet(Q.start.v);$('cap').textContent='This is the starting state. Picture each gate as a turn.';readout(Q.start,'Start')}
+    else{sphereSet(null);$('cap').textContent='No starting arrow — decode the card.';readout(null)}}
+  hud()}
+function begStatus(last){$('status').innerHTML=`<span>Gates used: ${B.used.length?B.used.map(Gt).join(' '):'none yet'}</span>${last?`<span>${last}</span>`:''}`}
+function sunk(h){lastHole=h;
+  if(mode==='beg'){B.balls--;hud();
+    if(!h){if(B.balls<=0)begEnd(false);else{ph='ready';resetBall();hint='Missed — the qubit didn’t change.'}return}
+    ph='turn';const from=B.cur,g=h.g;sphereRun(from.v,[stepFor(g,1.8)],()=>{B.cur=apply(from,g);B.used.push(g);
+      $('cap').textContent=`${g} took ${from.ket} → ${B.cur.ket}.`;readout(B.cur);begStatus(`Last: ${Gt(g)} ${K(from)} → ${K(B.cur)}`);
+      if(B.cur===B.target)begEnd(true);else if(B.balls<=0)begEnd(false);else{ph='ready';resetBall();lastHole=null}})}
+  else{ph='turn';const ok=!!h&&h.s===Q.ans;
+    const steps=Q.t==='seq'?Q.gates.map(g=>stepFor(g,1.3)):[...(Q.ans.th>0?[{ax:[0,1,0],a:Q.ans.th,dur:1.3,cap:`θ = ${deg(Q.ans.th)}: tilt down from |0⟩`}]:[]),...(Q.ans.th%PI>0.01&&Q.ans.ph>0?[{ax:[0,0,1],a:Q.ans.ph,dur:1.3,cap:`φ = ${deg(Q.ans.ph)}: turn around the z-axis`}]:[])];
+    sphereRun(Q.start?Q.start.v:[0,0,1],steps,()=>expEnd(h,ok))}}
+let mathTok=0;
+function openMath(title,kind,body){$('mtitle').innerHTML=title;$('mkind').textContent=kind;$('mbody').innerHTML=body;$('mathb').hidden=false;
+  const tok=++mathTok,r=round,m=$('math');setTimeout(()=>{if(tok!==mathTok||round!==r||ph!=='result')return;try{m.showModal()}catch(e){m.setAttribute('open','')}$('mbody').scrollTop=0;$('mclose').focus()},900)}
+function showMathNow(){const m=$('math');if(m.open)return;try{m.showModal()}catch(e){m.setAttribute('open','')}$('mclose').focus()}
+function save(){if(score>best[mode]){best[mode]=score;try{localStorage.setItem('bb-best-'+mode,score)}catch(e){}}}
+function begEnd(win){ph='result';const n=B.used.length,stars=!win?0:n<=B.par?3:n===B.par+1?2:1,gain=[0,50,100,150][stars];score+=gain;history.push(stars);save();
+  banner={ok:win,big:win?'★'.repeat(stars)+'☆'.repeat(3-stars):'Out of balls',sub:win?`Reached ${B.target.ket} in ${n} gate${n>1?'s':''} · +${gain}`:`Target was ${B.target.ket}`,tap:'Tap or press Space to continue'};
+  const fb=$('fb');fb.hidden=false;fb.className='fb '+(win?'ok':'no');$('fbh').textContent=win?(n<=B.par?'Par!':'Made it'):'So close';
+  const best_=route(B.start,B.target,BEG_GATES);
+  $('fbb').innerHTML=`<p>Your route: ${B.used.length?B.used.map(Gt).join(' → '):'no gates'}.</p><p>Shortest: ${best_.map(Gt).join(' → ')} — ${best_.map(g=>G[g].d).join(', then ')}.</p>${B.note?`<p>${B.note}</p>`:''}`;
+  $('next').textContent=round===ROUNDS.beg-1?'See final score':'Next target';hud();
+  const nx=(s,g)=>apply(s,g);let body=`<p>You started at ${K(B.start)} and the target was ${K(B.target)}.</p>`;
+  if(B.used.length)body+=`<h3>Your gates</h3>`+stepsHTML(B.start,B.used,nx);else body+=`<p>No balls landed in a gate hole, so the qubit never changed.</p>`;
+  if(!win||n>B.par)body+=`<h3>${win?'The par route':'One way to get there'}: ${best_.map(Gt).join(' → ')}</h3>`+stepsHTML(B.start,best_,nx);
+  body+=stateHTML(B.target,'The target');
+  openMath(win?`How you got from ${K(B.start)} to ${K(B.target)}`:`What happened, and how to reach ${K(B.target)}`,win?'Round complete':'Out of balls',body)}
+function expEnd(h,ok){ph='result';let gain=0;if(ok){gain=Q.pts+(streak>=2?50:0);score+=gain;streak++;correct++}else streak=0;history.push(ok);save();
+  readout(Q.ans,'Answer');$('cap').textContent=`It lands on ${Q.ans.ket}.`;
+  banner={ok,big:ok?'Correct!':h?'Not quite':'Gutter ball',sub:ok?`+${gain} points${streak>2?` · streak bonus!`:''}`:`The answer was ${Q.ans.ket}`,tap:'Tap or press Space to continue'};
+  const fb=$('fb');fb.hidden=false;fb.className='fb '+(ok?'ok':'no');$('fbh').textContent=banner.big;
+  $('fbb').innerHTML=(ok?'':h?`<p>You rolled into ${K(h.s)}; the answer is ${K(Q.ans)}.</p>`:`<p>The ball missed every hole. The answer is ${K(Q.ans)}.</p>`)+(Q.start?`<p>Start at ${K(Q.start)}.</p>`:'')+Q.ex;
+  $('next').textContent=round===ROUNDS[mode]-1?'See final score':'Next card';hud();
+  const nx=mode==='ins'?(s,g)=>applyIn(IS,s,g):(s,g)=>apply(s,g);
+  let body=Q.t==='seq'?`<p>The card started at ${K(Q.start)} and applied ${Q.gates.map(Gt).join(' then ')}.</p><h3>Gate by gate</h3>`+stepsHTML(Q.start,Q.gates,nx):`<p>The card described the state using ${{amp:'its amplitudes',ang:'its angles',meas:'a measurement clue',mid:'its neighbours on the equator'}[Q.t]}. Here is that state written out.</p>`;
+  body+=stateHTML(Q.ans,'The answer');
+  openMath(ok?`Why the answer is ${K(Q.ans)}`:`The answer was ${K(Q.ans)} — here’s why`,ok?'Correct':'Not quite',body)}
+function next(){if(ph==='over'){startGame(mode);return}if(ph!=='result')return;round++;
+  if(round>=ROUNDS[mode]){ph='over';resetBall();ball.show=false;const n=ROUNDS[mode];
+    const sum=mode==='beg'?`${history.reduce((a,b)=>a+b,0)} of ${n*3} stars`:`${correct} of ${n} right`;
+    banner={ok:true,big:'Game over',sub:`${score} points · ${sum}`,tap:'Tap or press Space to play again'};
+    $('kind').textContent='Game over';$('prompt').innerHTML=`You scored ${score} points (${sum}).`;$('status').innerHTML='';
+    $('fb').hidden=false;$('fb').className='fb ok';$('fbh').textContent='Nice rolling';
+    $('fbb').innerHTML=`<p>${{beg:'Ready for more? Expert flips the board: the holes become the answers.',exp:'Ready for Insane? Qubits can sit between the six states.',ins:'You took on Insane. Go for a perfect 8.'}[mode]}</p><div class="row"><button id="other">${{beg:'Try Expert',exp:'Try Insane',ins:'Back to Expert'}[mode]}</button></div>`;
+    $('other').addEventListener('click',()=>startGame({beg:'exp',exp:'ins',ins:'exp'}[mode]));$('next').textContent='Play again';$('mathb').hidden=true;hud();return}
+  newRound()}
+
+/* ---------- input ---------- */
+const toL=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*LW,(e.clientY-r.top)/r.height*LH]};
+cv.addEventListener('pointerdown',e=>{if(ph==='result'||ph==='over'){next();return}if(ph!=='ready')return;cv.setPointerCapture(e.pointerId);const p=toL(e);hint='';
+  if(mode!=='beg'){charging=true;mT=0;cx0=p[0];kA0=kA;chargeAim();return}drag=p;aim=[0,0]});
+cv.addEventListener('pointermove',e=>{const p=toL(e);
+  if(charging){kA=Math.max(-40,Math.min(40,kA0+(p[0]-cx0)*0.3));return}
+  if(!drag)return;let ax=(drag[0]-p[0])*1.2,ay=(drag[1]-p[1])*1.2;const L=Math.hypot(ax,ay);if(L>150){ax*=150/L;ay*=150/L}aim=[ax,ay];updPred()});
+cv.addEventListener('pointerup',()=>{if(charging){charging=false;chargeAim();launch();return}if(!drag)return;drag=null;launch()});
+cv.addEventListener('pointercancel',()=>{drag=null;charging=false;aim=null;pred=null});
+cv.addEventListener('keydown',e=>{const k=e.key;
+  if(k===' '||k==='Enter'){e.preventDefault();if(e.repeat)return;if(ph==='result'||ph==='over'){next();return}
+    if(ph!=='ready')return;if(mode!=='beg'){if(!charging){charging=true;mT=0;hint=''}return}
+    if(!aim)aim=[Math.sin(kA*PI/180)*kP,-Math.cos(kA*PI/180)*kP];launch();return}
+  if(ph!=='ready')return;
+  if(k==='ArrowLeft')kA=Math.max(-40,kA-1.5);else if(k==='ArrowRight')kA=Math.min(40,kA+1.5);else if(mode==='beg'&&k==='ArrowUp')kP=Math.min(150,kP+3);else if(mode==='beg'&&k==='ArrowDown')kP=Math.max(20,kP-3);else return;
+  e.preventDefault();hint='';if(mode==='beg'){aim=[Math.sin(kA*PI/180)*kP,-Math.cos(kA*PI/180)*kP];updPred()}});
+cv.addEventListener('keyup',e=>{if((e.key===' '||e.key==='Enter')&&charging&&ph==='ready'){e.preventDefault();charging=false;chargeAim();launch()}});
+document.querySelectorAll('#pick button').forEach(b=>b.addEventListener('click',()=>startGame(b.dataset.lv)));
+$('lvBeg').addEventListener('click',()=>startGame('beg'));$('lvExp').addEventListener('click',()=>startGame('exp'));$('lvIns').addEventListener('click',()=>startGame('ins'));
+$('next').addEventListener('click',next);
+$('mathb').addEventListener('click',showMathNow);
+$('mclose').addEventListener('click',()=>{const m=$('math');try{m.close()}catch(e){m.removeAttribute('open')}cv.focus({preventScroll:true})});
+$('math').addEventListener('click',e=>{if(e.target===$('math'))$('mclose').click()});
+$('guide').addEventListener('change',updPred);
+
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);updateSphere(dt);drawLane();drawS();requestAnimationFrame(loop)}
+sphereSet([0,0,1]);readout(byK['0']);hud();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
