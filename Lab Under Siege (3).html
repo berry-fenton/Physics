@@ -1,0 +1,991 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Lab Under Siege</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Creepster&display=swap">
+<style>
+/* Layout: one-screen arcade console. HUD strip, the street (canvas) where the horde walks, then the lab bench where the chemistry happens. Night street under sodium lamps; amber = caution/action, blue = containment beam. Single dark look on purpose. */
+:root {
+  --bg: #12151f;
+  --panel: #1b2030;
+  --panel-2: #232a3d;
+  --line: #333c55;
+  --fg: #eef0f6;
+  --muted: #9aa3bd;
+  --amber: #f3a93c;
+  --amber-ink: #1d1406;
+  --beam: #66d2ff;
+  --ok: #6fdc8c;
+  --bad: #ff6464;
+  --font-display: "Creepster", "Impact", fantasy;
+  --font-body: "Atkinson Hyperlegible Next", Verdana, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 1100px; margin: 0 auto; padding-block: 14px 24px; display: flex; flex-direction: column; gap: 12px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+kbd { font-family: var(--font-body); font-size: 0.75em; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.75; margin-left: 6px; }
+sub { font-size: 0.7em; }
+
+/* HUD */
+.hud { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.brand { font-family: var(--font-display); font-size: 30px; letter-spacing: 1px; color: var(--amber); line-height: 1; margin-right: auto; }
+.stat { display: flex; flex-direction: column; min-width: 0; }
+.stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.stat .v { font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+.boards { display: flex; gap: 4px; padding-top: 4px; }
+.boards i { width: 14px; height: 18px; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--amber) 0 5px, #2a2a2a 5px 10px); }
+.boards i.gone { background: var(--panel-2); opacity: 0.6; }
+.combo .v { color: var(--amber); }
+.icon-btn { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-weight: 600; }
+
+/* Street */
+.street { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0b0e16; }
+.street canvas { display: block; width: 100%; touch-action: manipulation; cursor: crosshair; }
+
+/* Bench */
+.bench { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-height: 250px; display: flex; flex-direction: column; gap: 14px; }
+.bench h2 { margin: 0; font-size: 20px; }
+.bench p { margin: 0; color: var(--muted); max-width: 65ch; }
+.phase-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.phase-tag { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; padding: 4px 10px; border-radius: 999px; background: var(--beam); color: #04202e; }
+.phase-tag.id { background: var(--amber); color: var(--amber-ink); }
+.timer { flex: 1 1 160px; height: 12px; background: var(--panel-2); border-radius: 999px; overflow: hidden; min-width: 120px; }
+.timer-fill { height: 100%; width: 100%; background: var(--beam); border-radius: 999px; transform-origin: left; }
+.timer-fill.id { background: var(--amber); }
+.timer-fill.low { background: var(--bad); }
+.t-num { font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+
+.eq { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.op { font-size: 26px; font-weight: 800; color: var(--muted); }
+.op.arrow { color: var(--amber); padding: 0 4px; }
+.term { display: flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px 6px 6px; }
+.stepper { display: grid; grid-template-columns: 30px 46px 30px; align-items: center; }
+.stepper button { height: 36px; border: 1px solid var(--line); background: var(--bg); font-weight: 800; font-size: 18px; }
+.stepper button:first-child { border-radius: 8px 0 0 8px; }
+.stepper button:last-child { border-radius: 0 8px 8px 0; }
+.stepper input { height: 36px; width: 46px; text-align: center; font: inherit; font-weight: 800; font-size: 20px; color: var(--amber); background: var(--bg); border: 1px solid var(--line); border-left: 0; border-right: 0; -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.formula { font-size: 24px; font-weight: 600; white-space: nowrap; }
+.eq.static .formula b { color: var(--amber); margin-right: 2px; }
+
+.tally { display: flex; flex-wrap: wrap; gap: 8px; }
+.atom { display: grid; grid-template-columns: auto auto; gap: 0 10px; align-items: baseline; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); font-variant-numeric: tabular-nums; }
+.atom .el { font-weight: 800; font-size: 18px; grid-row: span 2; }
+.atom .cnt { font-size: 13px; color: var(--muted); }
+.atom.ok { border-color: color-mix(in srgb, var(--ok) 60%, transparent); }
+.atom.ok .el { color: var(--ok); }
+.atom.no .el { color: var(--bad); }
+.tally-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+
+.actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; margin-top: auto; }
+.msg { font-weight: 600; min-height: 1.4em; }
+.msg.bad { color: var(--bad); }
+.msg.ok { color: var(--ok); }
+.btn { border: 0; border-radius: 10px; padding: 12px 20px; font-weight: 800; font-size: 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.btn.primary { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+.btn.beam { background: var(--beam); color: #04202e; border-color: var(--beam); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.weapons { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.weapon { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); border-top: 4px solid var(--w); min-width: 0; }
+.weapon:hover { background: color-mix(in srgb, var(--w) 14%, var(--panel-2)); }
+.weapon strong { font-size: 17px; }
+.weapon .wn { font-size: 13px; color: var(--muted); }
+.weapon code { font-family: var(--font-body); font-size: 13px; color: var(--w); margin-top: 4px; }
+.weapon .key { font-size: 11px; font-weight: 800; color: var(--w); letter-spacing: 0.1em; }
+
+.hint { border: 1px solid var(--line); border-left: 4px solid var(--hc, var(--amber)); border-radius: 8px; padding: 10px 14px; background: var(--bg); display: flex; flex-direction: column; gap: 4px; }
+.hint .hk { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--hc, var(--amber)); font-weight: 800; }
+.hint .hp { font-size: 20px; font-weight: 800; }
+.idle-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; }
+.idle-row > div { min-width: 0; flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px; }
+
+/* Overlays */
+.overlay { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(3px); overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 24px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 24px) max(16px, env(safe-area-inset-left, 0px)); }
+.card { max-width: 760px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.card h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(44px, 9vw, 72px); line-height: 0.95; margin: 0; color: var(--amber); letter-spacing: 1px; text-wrap: balance; }
+.card h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.card p { margin: 0; color: var(--muted); }
+.lede { font-size: 18px; color: var(--fg) !important; max-width: 60ch; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; counter-reset: s; }
+.steps li { background: var(--panel-2); border-radius: 10px; padding: 12px 14px; counter-increment: s; display: flex; flex-direction: column; gap: 4px; }
+.steps li::before { content: "Step " counter(s); font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber); }
+.steps strong { font-size: 16px; }
+.steps span { font-size: 14px; color: var(--muted); }
+.diffs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.diff { text-align: left; padding: 14px; border-radius: 10px; background: var(--panel-2); border: 2px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.diff[aria-pressed="true"] { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, var(--panel-2)); }
+.diff strong { font-size: 17px; }
+.diff span { font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
+.chip b { color: var(--c); }
+
+.report-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.report-top div { background: var(--panel-2); border-radius: 10px; padding: 12px; }
+.report-top .v { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.report-top .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; }
+td.weak { color: var(--bad); font-weight: 800; }
+.missed { display: flex; flex-direction: column; gap: 6px; }
+.missed div { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.missed .why { font-size: 13px; color: var(--muted); }
+.row-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+@media (max-width: 560px) {
+  .formula { font-size: 20px; }
+  .brand { font-size: 24px; width: 100%; }
+  .hud { gap: 8px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="app">
+  <header class="hud">
+    <div class="brand">Lab Under Siege</div>
+    <div class="stat"><span class="k">Wave</span><span class="v" id="hud-wave">1 / 5</span></div>
+    <div class="stat"><span class="k">Score</span><span class="v" id="hud-score">0</span></div>
+    <div class="stat combo"><span class="k">Combo</span><span class="v" id="hud-combo">×1</span></div>
+    <div class="stat"><span class="k">Barricade</span><div class="boards" id="hud-boards"></div></div>
+    <button class="icon-btn" id="btn-pause" type="button">Pause <kbd>P</kbd></button>
+  </header>
+
+  <div class="street" id="street"><canvas id="field" aria-label="Street with zombies walking toward the lab barricade"></canvas></div>
+
+  <section class="bench" id="bench" aria-live="polite"></section>
+</div>
+
+<div class="overlay" id="ov-start">
+  <div class="card">
+    <h1>Lab Under Siege</h1>
+    <p class="lede">The horde is shambling toward the chem lab, and every zombie is carrying an unbalanced equation. Balance it to trap the zombie, then pick the right weapon for the reaction type to finish it off.</p>
+    <ol class="steps">
+      <li><strong>Lock on</strong><span>Click a zombie (or press Space). The containment beam holds it and slows the rest of the horde.</span></li>
+      <li><strong>Balance</strong><span>Set the coefficients before the beam runs out. Lowest whole numbers only.</span></li>
+      <li><strong>Identify</strong><span>The zombie freezes. Choose the weapon that matches the reaction type before it thaws.</span></li>
+    </ol>
+    <div class="legend" id="legend"></div>
+    <h3>Difficulty</h3>
+    <div class="diffs" id="diffs"></div>
+    <div class="row-btns"><button class="btn primary" id="btn-start" type="button">Defend the lab</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-pause" hidden>
+  <div class="card" style="max-width:420px">
+    <h1>Paused</h1>
+    <p>The horde is waiting. So are the timers.</p>
+    <div class="row-btns"><button class="btn primary" id="btn-resume" type="button">Resume</button><button class="btn" id="btn-quit" type="button">End game and see report</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-end" hidden>
+  <div class="card" id="end-card"></div>
+</div>
+
+<script>
+// ---------- Data ----------
+const TYPES = {
+  synthesis:     { name: 'Synthesis',          weapon: 'Fusion Trap',  pattern: 'A + B → AB',            color: '#b996ff', tip: 'Two or more reactants combine into one product.' },
+  decomposition: { name: 'Decomposition',      weapon: 'Acid Sprayer', pattern: 'AB → A + B',            color: '#d4e157', tip: 'One reactant breaks apart into two or more products.' },
+  single:        { name: 'Single Replacement', weapon: 'Swap Cannon',  pattern: 'A + BC → AC + B',       color: '#5fc4ff', tip: 'A lone element trades places with an element in a compound.' },
+  double:        { name: 'Double Replacement', weapon: 'Partner Swap', pattern: 'AB + CD → AD + CB',     color: '#ff7eb6', tip: 'Two compounds swap partners. Acid + base and precipitate reactions live here.' },
+  combustion:    { name: 'Combustion',         weapon: 'Flamethrower', pattern: 'Fuel + O₂ → CO₂ + H₂O', color: '#ff8f3f', tip: 'A fuel containing C and H burns in oxygen to make carbon dioxide and water.' }
+};
+const ORDER = ['synthesis', 'decomposition', 'single', 'double', 'combustion'];
+
+const BANK = [
+  // synthesis
+  { r: ['H2', 'O2'], p: ['H2O'], c: [2, 1, 2], t: 'synthesis' },
+  { r: ['Na', 'Cl2'], p: ['NaCl'], c: [2, 1, 2], t: 'synthesis' },
+  { r: ['N2', 'H2'], p: ['NH3'], c: [1, 3, 2], t: 'synthesis' },
+  { r: ['Mg', 'O2'], p: ['MgO'], c: [2, 1, 2], t: 'synthesis' },
+  { r: ['Al', 'O2'], p: ['Al2O3'], c: [4, 3, 2], t: 'synthesis' },
+  { r: ['Fe', 'O2'], p: ['Fe2O3'], c: [4, 3, 2], t: 'synthesis' },
+  { r: ['CaO', 'H2O'], p: ['Ca(OH)2'], c: [1, 1, 1], t: 'synthesis' },
+  { r: ['K', 'Br2'], p: ['KBr'], c: [2, 1, 2], t: 'synthesis' },
+  { r: ['SO2', 'O2'], p: ['SO3'], c: [2, 1, 2], t: 'synthesis' },
+  { r: ['P4', 'O2'], p: ['P2O5'], c: [1, 5, 2], t: 'synthesis' },
+  // decomposition
+  { r: ['H2O'], p: ['H2', 'O2'], c: [2, 2, 1], t: 'decomposition' },
+  { r: ['KClO3'], p: ['KCl', 'O2'], c: [2, 2, 3], t: 'decomposition' },
+  { r: ['H2O2'], p: ['H2O', 'O2'], c: [2, 2, 1], t: 'decomposition' },
+  { r: ['CaCO3'], p: ['CaO', 'CO2'], c: [1, 1, 1], t: 'decomposition' },
+  { r: ['NaCl'], p: ['Na', 'Cl2'], c: [2, 2, 1], t: 'decomposition' },
+  { r: ['HgO'], p: ['Hg', 'O2'], c: [2, 2, 1], t: 'decomposition' },
+  { r: ['NaHCO3'], p: ['Na2CO3', 'H2O', 'CO2'], c: [2, 1, 1, 1], t: 'decomposition' },
+  { r: ['Al2O3'], p: ['Al', 'O2'], c: [2, 4, 3], t: 'decomposition' },
+  // single replacement
+  { r: ['Zn', 'HCl'], p: ['ZnCl2', 'H2'], c: [1, 2, 1, 1], t: 'single' },
+  { r: ['Fe', 'CuSO4'], p: ['FeSO4', 'Cu'], c: [1, 1, 1, 1], t: 'single' },
+  { r: ['Cl2', 'NaBr'], p: ['NaCl', 'Br2'], c: [1, 2, 2, 1], t: 'single' },
+  { r: ['Al', 'CuCl2'], p: ['AlCl3', 'Cu'], c: [2, 3, 2, 3], t: 'single' },
+  { r: ['Mg', 'HCl'], p: ['MgCl2', 'H2'], c: [1, 2, 1, 1], t: 'single' },
+  { r: ['Na', 'H2O'], p: ['NaOH', 'H2'], c: [2, 2, 2, 1], t: 'single' },
+  { r: ['Cu', 'AgNO3'], p: ['Cu(NO3)2', 'Ag'], c: [1, 2, 1, 2], t: 'single' },
+  { r: ['Al', 'HCl'], p: ['AlCl3', 'H2'], c: [2, 6, 2, 3], t: 'single' },
+  // double replacement
+  { r: ['AgNO3', 'NaCl'], p: ['AgCl', 'NaNO3'], c: [1, 1, 1, 1], t: 'double' },
+  { r: ['BaCl2', 'Na2SO4'], p: ['BaSO4', 'NaCl'], c: [1, 1, 1, 2], t: 'double' },
+  { r: ['HCl', 'NaOH'], p: ['NaCl', 'H2O'], c: [1, 1, 1, 1], t: 'double' },
+  { r: ['Pb(NO3)2', 'KI'], p: ['PbI2', 'KNO3'], c: [1, 2, 1, 2], t: 'double' },
+  { r: ['H2SO4', 'KOH'], p: ['K2SO4', 'H2O'], c: [1, 2, 1, 2], t: 'double' },
+  { r: ['CaCl2', 'Na3PO4'], p: ['Ca3(PO4)2', 'NaCl'], c: [3, 2, 1, 6], t: 'double' },
+  { r: ['FeCl3', 'NaOH'], p: ['Fe(OH)3', 'NaCl'], c: [1, 3, 1, 3], t: 'double' },
+  { r: ['AlCl3', 'AgNO3'], p: ['Al(NO3)3', 'AgCl'], c: [1, 3, 1, 3], t: 'double' },
+  // combustion
+  { r: ['CH4', 'O2'], p: ['CO2', 'H2O'], c: [1, 2, 1, 2], t: 'combustion' },
+  { r: ['C3H8', 'O2'], p: ['CO2', 'H2O'], c: [1, 5, 3, 4], t: 'combustion' },
+  { r: ['C2H6', 'O2'], p: ['CO2', 'H2O'], c: [2, 7, 4, 6], t: 'combustion' },
+  { r: ['C2H4', 'O2'], p: ['CO2', 'H2O'], c: [1, 3, 2, 2], t: 'combustion' },
+  { r: ['C6H12O6', 'O2'], p: ['CO2', 'H2O'], c: [1, 6, 6, 6], t: 'combustion' },
+  { r: ['C2H5OH', 'O2'], p: ['CO2', 'H2O'], c: [1, 3, 2, 3], t: 'combustion' },
+  { r: ['C4H10', 'O2'], p: ['CO2', 'H2O'], c: [2, 13, 8, 10], t: 'combustion' },
+  { r: ['C8H18', 'O2'], p: ['CO2', 'H2O'], c: [2, 25, 16, 18], t: 'combustion' }
+];
+
+const WAVES = [
+  { types: ['synthesis', 'decomposition'], intro: ['synthesis', 'decomposition'], count: 10, walk: 34, spawn: 8 },
+  { types: ['synthesis', 'decomposition', 'single'], intro: ['single'], count: 12, walk: 31.5, spawn: 7 },
+  { types: ['synthesis', 'decomposition', 'single', 'double'], intro: ['double'], count: 14, walk: 29, spawn: 6.5 },
+  { types: ORDER, intro: ['combustion'], count: 16, walk: 26.5, spawn: 6 },
+  { types: ORDER, intro: [], count: 20, walk: 24, spawn: 5 }
+];
+
+const DIFF = {
+  recruit:  { name: 'Recruit',  bal: 40, id: 10, walk: 1.25, patterns: true,  tally: true,  desc: '40 s to balance, 10 s to identify. Atom counter and pattern hints on.' },
+  survivor: { name: 'Survivor', bal: 30, id: 7,  walk: 1,    patterns: false, tally: true,  allTypes: true, desc: '30 s to balance, 7 s to identify. All five reaction types every wave. Atom counter on.' },
+  hardcore: { name: 'Hardcore', bal: 20, id: 4,  walk: 0.8,  patterns: false, tally: false, allTypes: true, desc: '20 s to balance, 4 s to identify. All five reaction types every wave. No atom counter.' }
+};
+const MAX_BOARDS = 5;
+const MAX_COEF = 30;
+
+// ---------- Chemistry helpers ----------
+function parseFormula(f) {
+  let i = 0;
+  const num = () => { const m = f.slice(i).match(/^\d+/); if (m) { i += m[0].length; return +m[0]; } return 1; };
+  const group = () => {
+    const c = {};
+    while (i < f.length) {
+      const ch = f[i];
+      if (ch === '(') { i++; const inner = group(); i++; const n = num(); for (const k in inner) c[k] = (c[k] || 0) + inner[k] * n; }
+      else if (ch === ')') return c;
+      else { const m = f.slice(i).match(/^[A-Z][a-z]?/); i += m[0].length; const n = num(); c[m[0]] = (c[m[0]] || 0) + n; }
+    }
+    return c;
+  };
+  return group();
+}
+function elementsOf(eq) {
+  const seen = [];
+  [...eq.r, ...eq.p].forEach(f => Object.keys(parseFormula(f)).forEach(e => { if (!seen.includes(e)) seen.push(e); }));
+  return seen;
+}
+function sideCounts(formulas, coefs) {
+  const c = {};
+  formulas.forEach((f, idx) => { const a = parseFormula(f); for (const k in a) c[k] = (c[k] || 0) + a[k] * (coefs[idx] || 0); });
+  return c;
+}
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const SUBS = '₀₁₂₃₄₅₆₇₈₉';
+const toSub = f => f.replace(/\d/g, d => SUBS[+d]);
+const toHTML = f => f.replace(/(\d+)/g, '<sub>$1</sub>');
+function eqText(eq, coefs) {
+  const term = (f, i) => (coefs && coefs[i] > 1 ? coefs[i] : '') + toSub(f);
+  const n = eq.r.length;
+  return eq.r.map((f, i) => term(f, i)).join(' + ') + ' → ' + eq.p.map((f, i) => term(f, i + n)).join(' + ');
+}
+function eqHTML(eq, coefs) {
+  const term = (f, i) => `<span class="formula">${coefs && coefs[i] > 1 ? `<b>${coefs[i]}</b>` : ''}${toHTML(f)}</span>`;
+  const n = eq.r.length;
+  return eq.r.map((f, i) => term(f, i)).join('<span class="op">+</span>') + '<span class="op arrow">→</span>' + eq.p.map((f, i) => term(f, i + n)).join('<span class="op">+</span>');
+}
+
+// ---------- State ----------
+let diffKey = 'survivor';
+let G = null;
+const $ = id => document.getElementById(id);
+const canvas = $('field');
+const ctx = canvas.getContext('2d');
+let W = 1000, H = 340, DPR = 1;
+
+function newGame() {
+  G = {
+    diff: DIFF[diffKey],
+    wave: 0, waveActive: false, spawned: 0, spawnClock: 0,
+    zombies: [], dying: [], particles: [], popups: [], banner: null,
+    score: 0, streak: 0, boards: MAX_BOARDS,
+    phase: 'intermission', target: null, timeLeft: 0, timeMax: 1, coefs: [], msg: '', msgKind: '',
+    lastHint: null, paused: false, over: false, shake: 0,
+    used: new Set(), nextId: 1,
+    stats: { types: Object.fromEntries(ORDER.map(t => [t, { bal: 0, balTry: 0, id: 0, idTry: 0 }])), balTimes: [], killed: 0, breached: 0, missed: [] }
+  };
+}
+
+function pickEquation(wave) {
+  const w = WAVES[wave];
+  let type;
+  if (G.diff.allTypes) type = ORDER[Math.floor(Math.random() * ORDER.length)];
+  else if (w.intro.length && Math.random() < 0.4) type = w.intro[Math.floor(Math.random() * w.intro.length)];
+  else type = w.types[Math.floor(Math.random() * w.types.length)];
+  let pool = BANK.filter(e => e.t === type && !G.used.has(e));
+  if (!pool.length) { BANK.filter(e => e.t === type).forEach(e => G.used.delete(e)); pool = BANK.filter(e => e.t === type); }
+  const eq = pool[Math.floor(Math.random() * pool.length)];
+  G.used.add(eq);
+  return eq;
+}
+
+function spawnZombie() {
+  const lanesBusy = [0, 1, 2].map(l => G.zombies.filter(z => z.lane === l && z.p > 0.8).length);
+  const free = [0, 1, 2].filter(l => lanesBusy[l] === 0);
+  const lane = free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * 3);
+  const r = Math.random();
+  const kind = G.wave >= 1 && r < 0.18 ? 'tank' : G.wave >= 2 && r < 0.45 ? 'runner' : 'walker';
+  const shirts = ['#5b6b8c', '#8c5b5b', '#6b7d4f', '#7a6191', '#9a7b4f', '#4f7d7a'];
+  G.zombies.push({
+    id: G.nextId++, eq: pickEquation(G.wave), lane, p: 1.15, kind,
+    speed: kind === 'runner' ? 1.35 : kind === 'tank' ? 0.8 : 1,
+    scale: kind === 'tank' ? 1.3 : 1, anim: Math.random() * 10,
+    shirt: shirts[Math.floor(Math.random() * shirts.length)],
+    balanced: false, frozen: false, clean: true
+  });
+  G.spawned++;
+}
+
+// ---------- Flow ----------
+function startWave() {
+  const w = WAVES[G.wave];
+  G.waveActive = true; G.spawned = 0; G.spawnClock = 1.5;
+  G.phase = 'idle';
+  G.banner = { text: `Wave ${G.wave + 1}`, life: 2.2 };
+  renderBench(); renderHUD();
+}
+
+function lockOn(z) {
+  if (G.phase !== 'idle' || !z) return;
+  G.target = z;
+  if (z.balanced) startClassify();
+  else {
+    G.phase = 'balance';
+    G.coefs = new Array(z.eq.r.length + z.eq.p.length).fill(1);
+    G.timeMax = G.diff.bal; G.timeLeft = G.timeMax;
+    G.msg = ''; G.msgKind = '';
+    z.balStart = performance.now();
+    renderBench();
+    const first = $('coef-0'); if (first && window.matchMedia('(pointer: fine)').matches) first.focus();
+  }
+}
+
+function startClassify() {
+  G.phase = 'classify';
+  G.target.frozen = true;
+  G.timeMax = G.diff.id; G.timeLeft = G.timeMax;
+  G.msg = ''; G.msgKind = '';
+  renderBench();
+}
+
+function checkBalance() {
+  if (G.phase !== 'balance') return;
+  const z = G.target, eq = z.eq, n = eq.r.length;
+  const coefs = G.coefs;
+  if (coefs.some(c => !Number.isInteger(c) || c < 1)) { setMsg('Every coefficient needs to be a whole number of at least 1.', 'bad'); return; }
+  const L = sideCounts(eq.r, coefs.slice(0, n)), R = sideCounts(eq.p, coefs.slice(n));
+  const off = elementsOf(eq).filter(e => (L[e] || 0) !== (R[e] || 0));
+  if (off.length) {
+    G.timeLeft = Math.max(0.01, G.timeLeft - 3);
+    setMsg(`Not balanced yet: ${off.join(', ')} ${off.length > 1 ? "don't" : "doesn't"} match. −3 s`, 'bad');
+    shakeEl($('eq'));
+    return;
+  }
+  if (coefs.reduce(gcd) > 1) { setMsg('Balanced, but not in lowest whole numbers. Divide everything down.', 'bad'); return; }
+  // success
+  const st = G.stats.types[eq.t]; st.bal++; st.balTry++;
+  G.stats.balTimes.push((G.timeMax - G.timeLeft));
+  z.balanced = true; z.coefs = coefs.slice();
+  const pts = 100 + Math.round(G.timeLeft) * 4;
+  addScore(pts, z, '#66d2ff');
+  startClassify();
+}
+
+function beamFail() {
+  const z = G.target;
+  const st = G.stats.types[z.eq.t]; st.balTry++;
+  G.stats.missed.push({ eq: z.eq, why: 'Beam ran out before it was balanced' });
+  z.clean = false; G.streak = 0;
+  z.p = Math.max(0.02, z.p - 0.08);
+  G.target = null; G.phase = 'idle';
+  G.lastHint = { kind: 'balance', eq: z.eq };
+  popup(zx(z), laneY(z.lane) - 90, 'Broke free!', '#ff6464');
+  renderBench(); renderHUD();
+}
+
+function chooseType(type) {
+  if (G.phase !== 'classify') return;
+  const z = G.target, eq = z.eq;
+  const st = G.stats.types[eq.t]; st.idTry++;
+  if (type === eq.t) {
+    st.id++;
+    const mult = z.clean ? comboMult(G.streak + 1) : 1;
+    if (z.clean) G.streak++; else G.streak = 0;
+    let pts = Math.round((60 + Math.round(G.timeLeft) * 12) * mult) + (z.kind === 'tank' ? 100 : 0);
+    killZombie(z, type);
+    addScore(pts, z, TYPES[type].color, mult > 1 ? ` ×${mult}` : '');
+    G.stats.killed++;
+    G.target = null; G.phase = 'idle'; G.lastHint = null;
+    renderBench(); renderHUD();
+  } else {
+    G.stats.missed.push({ eq: z.eq, coefs: z.coefs, why: type ? `Chose ${TYPES[type].name}` : 'Ran out of time to identify' });
+    z.clean = false; G.streak = 0;
+    z.frozen = false; z.speed *= 1.25;
+    G.target = null; G.phase = 'idle';
+    G.lastHint = { kind: 'type', eq: z.eq, chose: type };
+    popup(zx(z), laneY(z.lane) - 90, type ? 'Wrong weapon!' : 'Thawed!', '#ff6464');
+    renderBench(); renderHUD();
+  }
+}
+
+const comboMult = s => 1 + Math.min(Math.max(s - 1, 0), 4) * 0.5;
+
+function addScore(pts, z, color, suffix = '') {
+  G.score += pts;
+  popup(zx(z), laneY(z.lane) - 100 * z.scale, `+${pts}${suffix}`, color);
+  renderHUD();
+}
+
+function breach(z) {
+  G.zombies = G.zombies.filter(q => q !== z);
+  G.boards--; G.stats.breached++; G.streak = 0; G.shake = 0.45;
+  G.stats.missed.push({ eq: z.eq, coefs: z.balanced ? z.coefs : null, why: 'Reached the barricade' });
+  for (let i = 0; i < 18; i++) G.particles.push({ x: 60, y: laneY(z.lane) - 20, vx: Math.random() * 160 - 40, vy: -Math.random() * 180, life: 0.8, color: '#f3a93c', size: 4 });
+  renderHUD();
+  if (G.boards <= 0) endGame(false);
+}
+
+function killZombie(z, type) {
+  G.zombies = G.zombies.filter(q => q !== z);
+  z.frozen = false;
+  G.dying.push({ z, type, t: 0, dur: FX_DUR[type], x: zx(z), y: laneY(z.lane) });
+  popup(zx(z), laneY(z.lane) - 128 * z.scale, TYPES[type].pattern, TYPES[type].color);
+}
+
+function updateFx(dt) {
+  for (const d of G.dying) { d.t += dt; fxEmit(d); }
+  G.dying = G.dying.filter(d => d.t < d.dur);
+  for (const p of G.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g ?? 260) * dt; p.life -= dt; }
+  G.particles = G.particles.filter(p => p.life > 0);
+  for (const p of G.popups) { p.y -= 30 * dt; p.life -= dt; }
+  G.popups = G.popups.filter(p => p.life > 0);
+  if (G.banner) { G.banner.life -= dt; if (G.banner.life <= 0) G.banner = null; }
+  if (G.shake > 0) G.shake -= dt;
+}
+
+function waveCleared() {
+  G.waveActive = false;
+  if (G.wave >= WAVES.length - 1) { endGame(true); return; }
+  G.wave++;
+  if (G.boards < MAX_BOARDS) G.boards++;
+  G.phase = 'intermission';
+  G.banner = { text: 'Wave cleared', life: 2 };
+  renderBench(); renderHUD();
+}
+
+function endGame(won) {
+  G.over = true; G.won = won; G.phase = 'over';
+  renderBench();
+  showReport();
+}
+
+// ---------- Update / draw ----------
+function laneY(l) { return H * [0.37, 0.65, 0.93][l]; }
+const BX = 70;
+function zx(z) { return BX + 22 + z.p * (W - BX - 22 - 40); }
+
+function update(dt) {
+  if (G.phase === 'balance' || G.phase === 'classify') {
+    G.timeLeft -= dt;
+    if (G.timeLeft <= 0) { G.timeLeft = 0; if (G.phase === 'balance') beamFail(); else chooseType(null); }
+    updateTimerBar();
+  }
+  const rate = (G.phase === 'balance' || G.phase === 'classify') ? 0.25 : 1;
+  const gdt = dt * rate;
+  const w = WAVES[G.wave];
+  if (G.waveActive) {
+    if (G.spawned < w.count) {
+      G.spawnClock -= gdt;
+      if (G.spawnClock <= 0) { spawnZombie(); G.spawnClock = w.spawn * G.diff.walk; }
+    }
+    const walk = w.walk * G.diff.walk;
+    for (const z of [...G.zombies]) {
+      if (z === G.target) continue;
+      z.p -= gdt / walk * z.speed;
+      z.anim += gdt * z.speed;
+      if (z.p <= 0) breach(z);
+      if (G.over) return;
+    }
+    if (G.spawned >= w.count && G.zombies.length === 0 && G.dying.length === 0) waveCleared();
+    const any = G.zombies.some(z => z.p <= 1);
+    if (G.phase === 'idle' && any !== G.lastAny) { G.lastAny = any; renderBench(); }
+  }
+  updateFx(dt);
+}
+
+function popup(x, y, text, color) { G.popups.push({ x, y, text, color, life: 1.3 }); }
+
+function draw(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (G && G.shake > 0) ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 6);
+  // sky + ground
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#151a2b'); sky.addColorStop(0.2, '#1a2033'); sky.addColorStop(0.21, '#20242d'); sky.addColorStop(1, '#171a21');
+  ctx.fillStyle = sky; ctx.fillRect(-10, -10, W + 20, H + 20);
+  // moon
+  ctx.fillStyle = 'rgba(240,235,210,0.85)'; ctx.beginPath(); ctx.arc(W - 70, 30, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#151a2b'; ctx.beginPath(); ctx.arc(W - 63, 26, 14, 0, Math.PI * 2); ctx.fill();
+  // streetlight pools
+  for (let i = 0; i < 4; i++) {
+    const lx = BX + 120 + i * (W - BX - 120) / 3.5;
+    const g = ctx.createRadialGradient(lx, H * 0.6, 10, lx, H * 0.6, 170);
+    g.addColorStop(0, 'rgba(243,169,60,0.10)'); g.addColorStop(1, 'rgba(243,169,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(lx - 180, 0, 360, H);
+  }
+  // lane dashes
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 2; ctx.setLineDash([18, 16]);
+  [0.51, 0.79].forEach(f => { ctx.beginPath(); ctx.moveTo(BX + 10, H * f); ctx.lineTo(W, H * f); ctx.stroke(); });
+  ctx.setLineDash([]);
+  // lab wall + barricade
+  ctx.fillStyle = '#2a3045'; ctx.fillRect(0, 0, BX - 26, H);
+  ctx.fillStyle = 'rgba(102,210,255,0.25)'; ctx.fillRect(8, H * 0.08, BX - 42, 26);
+  ctx.fillStyle = '#9aa3bd'; ctx.font = '700 10px "Atkinson Hyperlegible Next", Verdana'; ctx.save(); ctx.translate(BX - 34, H * 0.5); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('CHEM LAB', 0, 0); ctx.restore();
+  const boards = G ? G.boards : MAX_BOARDS;
+  for (let i = 0; i < MAX_BOARDS; i++) {
+    const y = H * 0.12 + i * (H * 0.84 / MAX_BOARDS);
+    const h = H * 0.84 / MAX_BOARDS - 6;
+    if (i < boards) {
+      ctx.save(); ctx.beginPath(); ctx.rect(BX - 22, y, 20, h); ctx.clip();
+      ctx.fillStyle = '#f3a93c'; ctx.fillRect(BX - 22, y, 20, h);
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 6;
+      for (let k = -2; k < 8; k++) { ctx.beginPath(); ctx.moveTo(BX - 22, y + k * 14); ctx.lineTo(BX - 2, y + k * 14 + 20); ctx.stroke(); }
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = 'rgba(243,169,60,0.25)'; ctx.setLineDash([4, 4]); ctx.strokeRect(BX - 22, y, 20, h); ctx.setLineDash([]);
+    }
+  }
+  if (G) {
+    // beam
+    if (G.target) {
+      const z = G.target, x = zx(z), y = laneY(z.lane) - 32 * z.scale;
+      const col = G.phase === 'classify' ? 'rgba(180,230,255,0.9)' : 'rgba(102,210,255,0.9)';
+      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.shadowColor = '#66d2ff'; ctx.shadowBlur = 14;
+      ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t / 30;
+      ctx.beginPath(); ctx.moveTo(BX - 4, y); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.ellipse(x, laneY(z.lane) - 30 * z.scale, 30 * z.scale, 44 * z.scale, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    const zs = [...G.zombies].sort((a, b) => a.lane - b.lane);
+    zs.forEach(z => drawZombie(z));
+    G.dying.forEach(drawDeath);
+    zs.forEach(drawSign);
+    for (const p of G.particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5)); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center'; ctx.font = '800 18px "Atkinson Hyperlegible Next", Verdana';
+    for (const p of G.popups) { ctx.globalAlpha = Math.min(1, p.life); ctx.fillStyle = p.color; ctx.fillText(p.text, Math.min(W - 60, Math.max(60, p.x)), p.y); }
+    ctx.globalAlpha = 1;
+    if (G.banner) {
+      ctx.globalAlpha = Math.min(1, G.banner.life * 1.5);
+      ctx.fillStyle = '#f3a93c'; ctx.font = `${Math.min(64, W / 9)}px Creepster, Impact, fantasy`; ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 12;
+      ctx.fillText(G.banner.text, W / 2, H / 2 + 10);
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    }
+    if (G.phase === 'balance' || G.phase === 'classify') {
+      ctx.fillStyle = 'rgba(102,210,255,0.9)'; ctx.font = '800 11px "Atkinson Hyperlegible Next", Verdana'; ctx.textAlign = 'right';
+      ctx.fillText('HORDE SLOWED', W - 12, H - 10);
+    }
+  }
+  ctx.restore();
+}
+
+const ICE = { skin: '#bfe8ff', shirt: '#8ccbe8', pants: '#6aa9c8', eye: '#2b5f7a', hair: '#5c97b5' };
+function baseColors(z) { return z.frozen ? ICE : { skin: '#8fbf73', shirt: z.shirt, pants: '#3a3f52', eye: '#2b2f22', hair: '#5b7a48' }; }
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mixHex(a, b, t) { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+function mixColors(c, target, t) { const o = {}; for (const k in c) o[k] = mixHex(c[k], target, Math.max(0, Math.min(1, t))); return o; }
+
+function drawZombie(z, o = {}) {
+  const x = o.x ?? zx(z), y = o.y ?? laneY(z.lane), s = z.scale;
+  const fz = z.frozen && !o.colors;
+  const c = o.colors || baseColors(z);
+  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale(s * (o.sx ?? 1), s * (o.sy ?? 1));
+  const sw = o.still || z.frozen || z === G.target ? 0 : Math.sin(z.anim * (z.kind === 'runner' ? 9 : 6));
+  if (!o.noShadow) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 16, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (o.dx || o.dy) ctx.translate(o.dx || 0, o.dy || 0);
+  if (o.clip) { ctx.beginPath(); ctx.rect(-45, o.clip[0], 90, o.clip[1] - o.clip[0]); ctx.clip(); }
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = c.pants; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(-4, -22); ctx.lineTo(-4 + sw * 6, -1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(4, -22); ctx.lineTo(4 - sw * 6, -1); ctx.stroke();
+  ctx.fillStyle = c.shirt; roundRect(-11, -48, 22, 29, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(2, -40, 5, 4); ctx.fillRect(-6, -28, 4, 3);
+  ctx.strokeStyle = c.skin; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-6, -44); ctx.lineTo(-27, -41 + sw * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-6, -38); ctx.lineTo(-25, -35 - sw * 2); ctx.stroke();
+  ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(-2, -57, 10.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = c.eye;
+  ctx.beginPath(); ctx.arc(-7, -59, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(-1, -58, 1.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-9, -52, 6, 1.6);
+  ctx.strokeStyle = c.hair; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-6, -67); ctx.lineTo(-4, -70); ctx.moveTo(0, -67); ctx.lineTo(3, -71); ctx.stroke();
+  if (fz) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5;
+    [[-14, -50], [12, -30], [-10, -14], [8, -60]].forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(a - 4, b); ctx.lineTo(a + 4, b); ctx.moveTo(a, b - 4); ctx.lineTo(a, b + 4); ctx.stroke(); });
+  }
+  ctx.restore();
+}
+
+// ---------- Weapon finishers ----------
+const FX_DUR = { synthesis: 1.0, decomposition: 1.5, combustion: 1.5, single: 1.15, double: 1.25 };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+function burst(n, x, y, colors, sp, life, size, g = 260) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = rnd(sp[0], sp[1]);
+    G.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(life[0], life[1]), color: pick(colors), size: rnd(size[0], size[1]), g });
+  }
+}
+
+function fxEmit(d) {
+  const z = d.z, s = z.scale, x = d.x, y = d.y, ay = y - 32 * s, k = d.t;
+  if (d.type === 'synthesis') {
+    if (!d.boom && k >= 0.35) {
+      d.boom = true; G.shake = 0.3;
+      burst(36, x, ay, ['#8fbf73', z.shirt, '#3a3f52', '#6f9a58'], [120, 380], [0.8, 1.3], [5, 9], 520);
+      burst(34, x, ay, ['#b996ff', '#e9ddff', '#ffffff'], [220, 520], [0.35, 0.7], [2, 4], 0);
+    }
+  } else if (d.type === 'decomposition') {
+    if (k < 0.35) for (let i = 0; i < 3; i++) {
+      const T = 0.38, g = 520, sx = BX - 4, sy = ay - 14;
+      G.particles.push({ x: sx, y: sy, vx: (x - sx) / T + rnd(-25, 25), vy: ((ay - sy) - 0.5 * g * T * T) / T + rnd(-20, 20), g, life: T, color: pick(['#c6f04a', '#9fd53a', '#e4ff7a']), size: rnd(3, 6) });
+    }
+    if (!d.splash && k >= 0.35) { d.splash = true; burst(18, x, ay, ['#c6f04a', '#e4ff7a'], [60, 200], [0.3, 0.6], [2, 5], 400); }
+    if (k > 0.4 && k < 1.35 && Math.random() < 0.6) G.particles.push({ x: x + rnd(-26, 26) * s, y: y - rnd(0, 8), vx: rnd(-8, 8), vy: rnd(-50, -20), g: -10, life: rnd(0.4, 0.8), color: pick(['#d4e157', '#a8d64a', '#eaff9a']), size: rnd(3, 6) });
+  } else if (d.type === 'combustion') {
+    if (k < 0.55) for (let i = 0; i < 4; i++) {
+      const T = 0.32;
+      G.particles.push({ x: BX - 4, y: ay + rnd(-4, 4), vx: (x - BX) / T * rnd(0.9, 1.05), vy: rnd(-25, 25), g: -50, life: T * rnd(0.9, 1.05), color: pick(['#ffd166', '#ff8f3f', '#ff5a36']), size: rnd(5, 10) });
+    }
+    if (k > 0.3 && k < 1.05) for (let i = 0; i < 2; i++) G.particles.push({ x: x + rnd(-14, 14) * s, y: y - rnd(0, 70) * s, vx: rnd(-12, 12), vy: rnd(-100, -40), g: -60, life: rnd(0.3, 0.6), color: pick(['#ffd166', '#ff8f3f', '#ff5a36']), size: rnd(4, 9) });
+    if (!d.ash && k >= 1.05) {
+      d.ash = true;
+      for (let i = 0; i < 46; i++) G.particles.push({ x: x + rnd(-14, 14) * s, y: y - rnd(0, 72) * s, vx: rnd(-35, 35), vy: rnd(-70, -10), g: -15, life: rnd(1, 1.7), color: pick(['#5d5752', '#3b3633', '#8a817a', '#ff8f3f']), size: rnd(2, 5) });
+    }
+  } else if (d.type === 'single') {
+    if (!d.hit && k >= 0.25) { d.hit = true; G.shake = 0.18; burst(26, x, ay, ['#5fc4ff', '#ffffff', '#bfe8ff'], [150, 400], [0.3, 0.6], [2, 4], 0); }
+  } else if (d.type === 'double') {
+    if (!d.poof && k >= 0.9) {
+      d.poof = true;
+      burst(24, x + 18 * s, y - 20 * s, ['#ff7eb6', '#ffd1e6', '#ffffff'], [80, 260], [0.4, 0.8], [2, 5], 0);
+      burst(24, x - 18 * s, y - 48 * s, ['#ff7eb6', '#ffd1e6', '#ffffff'], [80, 260], [0.4, 0.8], [2, 5], 0);
+    }
+  }
+}
+
+function drawDeath(d) {
+  const z = d.z, s = z.scale, x = d.x, y = d.y, ay = y - 32 * s, k = d.t;
+  const base = baseColors(z);
+  if (d.type === 'synthesis') {
+    // Fusion Trap: rings clamp down and bond, then it blows apart
+    if (k < 0.35) {
+      const p = k / 0.35;
+      drawZombie(z, { x: x + rnd(-3, 3) * p, y, still: true, colors: mixColors(base, '#efe6ff', p * 0.8) });
+      ctx.save(); ctx.strokeStyle = '#b996ff'; ctx.shadowColor = '#b996ff'; ctx.shadowBlur = 16; ctx.lineWidth = 3;
+      for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(x, ay, (62 - 36 * p) * s, (22 - 10 * p) * s, i * Math.PI / 2 + k * 8, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    } else {
+      const p = (k - 0.35) / 0.65;
+      ctx.save();
+      if (p < 0.3) { ctx.globalAlpha = 1 - p / 0.3; ctx.fillStyle = '#f4eeff'; ctx.beginPath(); ctx.arc(x, ay, 46 * s, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = Math.max(0, 1 - p); ctx.strokeStyle = '#b996ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, ay, (20 + 150 * p) * s, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (d.type === 'decomposition') {
+    // Acid Sprayer: hit, then the zombie melts into a bubbling puddle
+    if (k < 0.35) { drawZombie(z, { x, y, still: true }); return; }
+    const p = Math.min(1, (k - 0.35) / 0.8);
+    const fade = k > 1.2 ? Math.max(0, 1 - (k - 1.2) / 0.3) : 1;
+    ctx.save(); ctx.globalAlpha = 0.85 * fade; ctx.fillStyle = '#8fbf3a';
+    ctx.beginPath(); ctx.ellipse(x, y, (14 + 28 * p) * s, (4 + 5 * p) * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c6f04a'; ctx.beginPath(); ctx.ellipse(x - 4 * s, y - 1, (8 + 16 * p) * s, (2 + 2 * p) * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (p < 1) drawZombie(z, { x, y, still: true, noShadow: true, sy: 1 - p * 0.94, sx: 1 + p * 0.6, colors: mixColors(base, '#a8d64a', p * 1.3) });
+  } else if (d.type === 'combustion') {
+    // Flamethrower: engulfed, charred black, then crumbles to ash
+    if (k < 1.05) {
+      const p = Math.max(0, (k - 0.3) / 0.75);
+      if (p > 0) { ctx.save(); const g = ctx.createRadialGradient(x, ay, 4, x, ay, 70 * s); g.addColorStop(0, `rgba(255,143,63,${0.45 * p})`); g.addColorStop(1, 'rgba(255,143,63,0)'); ctx.fillStyle = g; ctx.fillRect(x - 80 * s, ay - 80 * s, 160 * s, 160 * s); ctx.restore(); }
+      drawZombie(z, { x: x + (p > 0 ? rnd(-1.5, 1.5) : 0), y, still: true, colors: mixColors(base, '#1b1512', p) });
+    } else {
+      const fade = Math.max(0, 1 - (k - 1.05) / 0.45);
+      ctx.save(); ctx.globalAlpha = 0.6 * fade; ctx.fillStyle = '#0b0908'; ctx.beginPath(); ctx.ellipse(x, y, 22 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  } else if (d.type === 'single') {
+    // Swap Cannon: a lone atom (A) slams in and knocks the zombie (B) out of its spot
+    const T = 0.25;
+    const atom = (ax, alpha) => {
+      ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = '#5fc4ff'; ctx.shadowColor = '#5fc4ff'; ctx.shadowBlur = 18;
+      ctx.beginPath(); ctx.arc(ax, ay, 11, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = '#04202e'; ctx.font = '800 13px "Atkinson Hyperlegible Next", Verdana'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('A', ax, ay + 1);
+      ctx.restore();
+    };
+    if (k < T) { drawZombie(z, { x, y, still: true }); atom(BX + (x - BX) * (k / T), 1); }
+    else {
+      const u = k - T;
+      drawZombie(z, { x: x + 320 * u, y: y - 560 * u + 260 * u * u, rot: 9 * u, still: true, noShadow: true });
+      atom(x, Math.max(0, 1 - u / 0.9));
+    }
+  } else if (d.type === 'double') {
+    // Partner Swap: the zombie splits in two and the halves trade places
+    if (k >= 0.9) return;
+    let dxT, dxB, dyT = 0, dyB = 0;
+    if (k < 0.3) { const p = k / 0.3; dxT = -20 * p; dxB = 20 * p; }
+    else { const q = Math.min(1, (k - 0.3) / 0.4), e = q * q * (3 - 2 * q); dxT = -20 + 40 * e; dxB = 20 - 40 * e; dyT = 28 * e; dyB = -50 * e; }
+    ctx.save(); ctx.strokeStyle = '#ff7eb6'; ctx.shadowColor = '#ff7eb6'; ctx.shadowBlur = 14; ctx.lineWidth = 3; ctx.globalAlpha = Math.min(1, k * 4);
+    ctx.beginPath(); ctx.ellipse(x, y - 36 * s, 40 * s, 52 * s, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    drawZombie(z, { x, y, still: true, noShadow: true, clip: [-80, -22], dx: dxT, dy: dyT });
+    drawZombie(z, { x, y, still: true, noShadow: true, clip: [-22, 6], dx: dxB, dy: dyB });
+  }
+}
+
+function drawSign(z) {
+  const x = zx(z), y = laneY(z.lane) - 74 * z.scale;
+  const text = eqText(z.eq, z.balanced ? z.coefs : null);
+  ctx.font = '600 12px "Atkinson Hyperlegible Next", Verdana';
+  const tw = ctx.measureText(text).width;
+  const w = tw + 14, h = 20;
+  let sx = Math.min(W - w - 4, Math.max(BX + 4, x - w / 2));
+  const sy = y - h - 6;
+  ctx.strokeStyle = '#6b5a3c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, sy + h); ctx.stroke();
+  const isT = z === G.target;
+  ctx.fillStyle = z.balanced ? '#d9f2ff' : '#ece1c6';
+  roundRect(sx, sy, w, h, 4); ctx.fill();
+  if (isT) { ctx.strokeStyle = '#f3a93c'; ctx.lineWidth = 2.5; roundRect(sx, sy, w, h, 4); ctx.stroke(); }
+  ctx.fillStyle = '#1d1a14'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, sx + 7, sy + h / 2 + 1);
+  ctx.textBaseline = 'alphabetic';
+  if (z.balanced && !isT) { ctx.fillStyle = '#66d2ff'; ctx.font = '800 10px "Atkinson Hyperlegible Next", Verdana'; ctx.fillText('BALANCED', sx, sy - 4); }
+}
+
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+// ---------- UI ----------
+function renderHUD() {
+  if (!G) return;
+  $('hud-wave').textContent = `${G.wave + 1} / ${WAVES.length}`;
+  $('hud-score').textContent = G.score.toLocaleString();
+  $('hud-combo').textContent = `×${comboMult(G.streak + 1)}`;
+  $('hud-boards').innerHTML = Array.from({ length: MAX_BOARDS }, (_, i) => `<i class="${i < G.boards ? '' : 'gone'}"></i>`).join('');
+}
+
+function hintHTML(h) {
+  const T = TYPES[h.eq.t];
+  if (h.kind === 'balance') {
+    return `<div class="hint" style="--hc:#66d2ff"><span class="hk">That one got away. Here is the balanced version</span><div class="eq static">${eqHTML(h.eq, h.eq.c)}</div><span class="cnt">Tip: balance the element that appears in the fewest formulas first, and save H and O for last.</span></div>`;
+  }
+  return `<div class="hint" style="--hc:${T.color}"><span class="hk">${h.chose ? `Not ${TYPES[h.chose].name}. ` : ''}That was ${T.name}</span><span class="hp">${T.pattern}</span><span>${T.tip}</span></div>`;
+}
+
+function renderBench() {
+  const b = $('bench');
+  if (!G) { b.innerHTML = ''; return; }
+  if (G.phase === 'intermission') {
+    const w = WAVES[G.wave];
+    const showTypes = G.diff.allTypes ? (G.wave === 0 ? ORDER : []) : w.intro;
+    const newOnes = showTypes.length ? showTypes.map(t => `<div class="hint" style="--hc:${TYPES[t].color}"><span class="hk">${G.diff.allTypes ? '' : 'New: '}${TYPES[t].name} · ${TYPES[t].weapon}</span><span class="hp">${TYPES[t].pattern}</span><span>${TYPES[t].tip}</span></div>`).join('') : G.diff.allTypes ? `<p>All five reaction types again, with more zombies and a faster horde.</p>` : w.intro.length ? w.intro.map(t => `<div class="hint" style="--hc:${TYPES[t].color}"><span class="hk">New: ${TYPES[t].name} · ${TYPES[t].weapon}</span><span class="hp">${TYPES[t].pattern}</span><span>${TYPES[t].tip}</span></div>`).join('') :
+      `<p>Final wave. Every reaction type, faster zombies, and more of them.</p>`;
+    b.innerHTML = `<div class="idle-row"><div><h2>Wave ${G.wave + 1} incoming</h2><p>${G.wave === 0 ? (G.diff.allTypes ? 'Every reaction type can show up in every wave.' : 'These are the reaction types in the first wave.') : G.diff.allTypes ? 'Barricade repaired by one board.' : 'Barricade repaired by one board. Here is what joins the horde.'}</p></div>
+      <button class="btn primary" id="btn-wave" type="button">Start wave ${G.wave + 1}</button></div>
+      <div class="weapons">${newOnes}</div>`;
+    $('btn-wave').onclick = startWave;
+    return;
+  }
+  if (G.phase === 'idle') {
+    const any = G.zombies.some(z => z.p <= 1);
+    b.innerHTML = `<div class="idle-row"><div><h2>${any ? 'Pick a target' : 'The street is quiet. For now.'}</h2>
+      <p>${any ? 'Click a zombie on the street, or target the one closest to the barricade.' : 'Zombies are on their way. Get ready to lock on.'}</p></div>
+      <button class="btn beam" id="btn-target" type="button" ${any ? '' : 'disabled'}>Target closest<kbd>Space</kbd></button></div>
+      ${G.lastHint ? hintHTML(G.lastHint) : ''}`;
+    $('btn-target').onclick = targetClosest;
+    return;
+  }
+  if (G.phase === 'balance') {
+    const eq = G.target.eq, n = eq.r.length;
+    const term = (f, i) => `<div class="term"><div class="stepper"><button type="button" data-i="${i}" data-d="-1" aria-label="Decrease coefficient">−</button><input id="coef-${i}" data-i="${i}" inputmode="numeric" value="${G.coefs[i]}" aria-label="Coefficient for ${f}"><button type="button" data-i="${i}" data-d="1" aria-label="Increase coefficient">+</button></div><span class="formula">${toHTML(f)}</span></div>`;
+    b.innerHTML = `<div class="phase-head"><span class="phase-tag">Step 1 · Balance</span><div class="timer"><div class="timer-fill" id="t-fill"></div></div><span class="t-num" id="t-num"></span></div>
+      <div class="eq" id="eq">${eq.r.map((f, i) => term(f, i)).join('<span class="op">+</span>')}<span class="op arrow">→</span>${eq.p.map((f, i) => term(f, i + n)).join('<span class="op">+</span>')}</div>
+      ${G.diff.tally ? `<div><div class="tally-label">Atom counter · reactants | products</div><div class="tally" id="tally"></div></div>` : ''}
+      <div class="actions"><span class="msg" id="msg"></span><button class="btn primary" id="btn-check" type="button">Lock it in<kbd>Enter</kbd></button></div>`;
+    b.querySelectorAll('.stepper button').forEach(btn => btn.onclick = () => {
+      const i = +btn.dataset.i; G.coefs[i] = Math.min(MAX_COEF, Math.max(1, (G.coefs[i] || 1) + +btn.dataset.d));
+      $('coef-' + i).value = G.coefs[i]; updateTally();
+    });
+    b.querySelectorAll('.stepper input').forEach(inp => {
+      inp.oninput = () => { const v = parseInt(inp.value, 10); G.coefs[+inp.dataset.i] = isNaN(v) ? 0 : Math.min(MAX_COEF, v); updateTally(); };
+      inp.onblur = () => { const i = +inp.dataset.i; if (!G.coefs[i] || G.coefs[i] < 1) G.coefs[i] = 1; inp.value = G.coefs[i]; updateTally(); };
+      inp.onfocus = () => inp.select();
+    });
+    $('btn-check').onclick = checkBalance;
+    updateTally(); setMsg(G.msg, G.msgKind); updateTimerBar();
+    return;
+  }
+  if (G.phase === 'classify') {
+    const z = G.target;
+    b.innerHTML = `<div class="phase-head"><span class="phase-tag id">Step 2 · Identify</span><div class="timer"><div class="timer-fill id" id="t-fill"></div></div><span class="t-num" id="t-num"></span></div>
+      <div class="eq static">${eqHTML(z.eq, z.coefs)}</div>
+      <div class="weapons">${ORDER.map((t, i) => `<button class="weapon" type="button" data-type="${t}" style="--w:${TYPES[t].color}"><span class="key">KEY ${i + 1}</span><strong>${TYPES[t].name}</strong><span class="wn">${TYPES[t].weapon}</span>${G.diff.patterns ? `<code>${TYPES[t].pattern}</code>` : ''}</button>`).join('')}</div>`;
+    b.querySelectorAll('.weapon').forEach(btn => btn.onclick = () => chooseType(btn.dataset.type));
+    updateTimerBar();
+    return;
+  }
+  if (G.phase === 'over') b.innerHTML = `<h2>${G.won ? 'The lab is safe.' : 'The barricade fell.'}</h2><p>Your report is open. Close it to look at the street, or play again.</p><div class="row-btns"><button class="btn primary" id="btn-again2" type="button">Play again</button><button class="btn" id="btn-report" type="button">Show report</button></div>`;
+  if (G.phase === 'over') { $('btn-again2').onclick = () => { $('ov-end').hidden = true; $('ov-start').hidden = false; }; $('btn-report').onclick = () => $('ov-end').hidden = false; }
+}
+
+function updateTally() {
+  const t = $('tally'); if (!t || !G.target) return;
+  const eq = G.target.eq, n = eq.r.length;
+  const L = sideCounts(eq.r, G.coefs.slice(0, n)), R = sideCounts(eq.p, G.coefs.slice(n));
+  t.innerHTML = elementsOf(eq).map(e => { const a = L[e] || 0, c = R[e] || 0; return `<div class="atom ${a === c ? 'ok' : 'no'}"><span class="el">${e}</span><span class="cnt">${a} | ${c}</span><span class="cnt">${a === c ? 'match' : 'off by ' + Math.abs(a - c)}</span></div>`; }).join('');
+}
+
+function updateTimerBar() {
+  const f = $('t-fill'), n = $('t-num'); if (!f || !n) return;
+  const frac = Math.max(0, G.timeLeft / G.timeMax);
+  f.style.transform = `scaleX(${frac})`;
+  f.classList.toggle('low', frac < 0.25);
+  n.textContent = Math.ceil(G.timeLeft);
+}
+
+function setMsg(text, kind) {
+  G.msg = text; G.msgKind = kind;
+  const m = $('msg'); if (!m) return;
+  m.textContent = text; m.className = 'msg ' + (kind || '');
+}
+function shakeEl(el) { if (!el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return; el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 240 }); }
+
+function targetClosest() {
+  if (!G || G.phase !== 'idle') return;
+  const vis = G.zombies.filter(z => z.p <= 1);
+  if (!vis.length) return;
+  lockOn(vis.reduce((a, z) => z.p < a.p ? z : a));
+}
+
+function showReport() {
+  const s = G.stats;
+  const avg = s.balTimes.length ? (s.balTimes.reduce((a, b) => a + b, 0) / s.balTimes.length).toFixed(1) + ' s' : '—';
+  const balTry = ORDER.reduce((a, t) => a + s.types[t].balTry, 0), bal = ORDER.reduce((a, t) => a + s.types[t].bal, 0);
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  let weakest = null, wv = 2;
+  ORDER.forEach(t => { const x = s.types[t]; if (x.idTry) { const r = x.id / x.idTry; if (r < wv && r < 1) { wv = r; weakest = t; } } });
+  const rows = ORDER.map(t => { const x = s.types[t]; const weak = t === weakest; return `<tr><td style="color:${TYPES[t].color};font-weight:800">${TYPES[t].name}</td><td>${x.bal} / ${x.balTry}</td><td class="${weak ? 'weak' : ''}">${x.id} / ${x.idTry}</td><td class="${weak ? 'weak' : ''}">${pct(x.id, x.idTry)}</td></tr>`; }).join('');
+  const missed = s.missed.slice(-10).reverse().map(m => `<div><span class="eq static">${eqHTML(m.eq, m.eq.c)}</span><span class="why">${TYPES[m.eq.t].name} · ${m.why}</span></div>`).join('');
+  $('end-card').innerHTML = `<h1>${G.won ? 'Lab secured' : 'Overrun'}</h1>
+    <p class="lede">${G.won ? 'You held the barricade through all five waves.' : `The horde broke through on wave ${G.wave + 1}.`} Difficulty: ${G.diff.name}.</p>
+    <div class="report-top">
+      <div><div class="k">Score</div><div class="v">${G.score.toLocaleString()}</div></div>
+      <div><div class="k">Destroyed</div><div class="v">${s.killed}</div></div>
+      <div><div class="k">Balanced</div><div class="v">${pct(bal, balTry)}</div></div>
+      <div><div class="k">Avg balance time</div><div class="v">${avg}</div></div>
+    </div>
+    <h3>By reaction type</h3>
+    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Balanced</th><th>Identified</th><th>ID accuracy</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${weakest ? `<div class="hint" style="--hc:${TYPES[weakest].color}"><span class="hk">Practice next: ${TYPES[weakest].name}</span><span class="hp">${TYPES[weakest].pattern}</span><span>${TYPES[weakest].tip}</span></div>` : ''}
+    ${missed ? `<h3>Equations to review (correct answers shown)</h3><div class="missed">${missed}</div>` : ''}
+    <div class="row-btns"><button class="btn primary" id="btn-again" type="button">Play again</button><button class="btn" id="btn-close" type="button">Close report</button></div>`;
+  $('ov-end').hidden = false;
+  $('btn-again').onclick = () => { $('ov-end').hidden = true; $('ov-start').hidden = false; };
+  $('btn-close').onclick = () => { $('ov-end').hidden = true; };
+}
+
+function setPaused(p) {
+  if (!G || G.over || G.phase === 'intermission') return;
+  G.paused = p; $('ov-pause').hidden = !p;
+  $('btn-pause').firstChild.textContent = p ? 'Resume ' : 'Pause ';
+}
+
+// ---------- Start screen ----------
+$('legend').innerHTML = ORDER.map(t => `<span class="chip" style="--c:${TYPES[t].color}"><b>${TYPES[t].weapon}</b> for ${TYPES[t].name}</span>`).join('');
+function renderDiffs() {
+  $('diffs').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button class="diff" type="button" data-k="${k}" aria-pressed="${k === diffKey}"><strong>${d.name}</strong><span>${d.desc}</span></button>`).join('');
+  $('diffs').querySelectorAll('.diff').forEach(b => b.onclick = () => { diffKey = b.dataset.k; renderDiffs(); });
+}
+renderDiffs();
+$('btn-start').onclick = () => { newGame(); $('ov-start').hidden = true; renderHUD(); renderBench(); };
+$('btn-pause').onclick = () => setPaused(!(G && G.paused));
+$('btn-resume').onclick = () => setPaused(false);
+$('btn-quit').onclick = () => { setPaused(false); endGame(false); };
+
+// ---------- Input ----------
+canvas.addEventListener('pointerdown', e => {
+  if (!G || G.phase !== 'idle' || G.paused) return;
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (W / r.width), y = (e.clientY - r.top) * (H / r.height);
+  let best = null, bd = Infinity;
+  for (const z of G.zombies) {
+    const zxv = zx(z), zy = laneY(z.lane);
+    if (x > zxv - 40 * z.scale && x < zxv + 30 * z.scale && y > zy - 110 * z.scale && y < zy + 8) {
+      const d = Math.abs(x - zxv) + Math.abs(y - (zy - 40)); if (d < bd) { bd = d; best = z; }
+    }
+  }
+  if (best) lockOn(best);
+});
+document.addEventListener('keydown', e => {
+  if (!G || G.over) return;
+  const inInput = e.target.tagName === 'INPUT';
+  if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !inInput) { setPaused(!G.paused); return; }
+  if (G.paused) return;
+  if (e.key === ' ' && !inInput && G.phase === 'idle') { e.preventDefault(); targetClosest(); }
+  else if (e.key === 'Enter' && G.phase === 'balance') { e.preventDefault(); if (inInput) e.target.blur(); checkBalance(); }
+  else if (G.phase === 'classify' && /^[1-5]$/.test(e.key)) chooseType(ORDER[+e.key - 1]);
+});
+
+// ---------- Sizing + loop ----------
+function resize() {
+  const w = $('street').clientWidth;
+  W = w; H = w < 600 ? 300 : 340;
+  DPR = window.devicePixelRatio || 1;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.height = H + 'px';
+}
+new ResizeObserver(resize).observe($('street'));
+resize();
+
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (G && !G.paused && !G.over && G.phase !== 'intermission') update(dt);
+  else if (G && !G.paused) updateFx(dt);
+  draw(t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+
+</body></html>
