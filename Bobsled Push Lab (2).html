@@ -1,0 +1,611 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Bobsled Push Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: setup strip on top, two side-by-side push tracks (one per player), scoreboard below. Night race under floodlights, single committed theme. */
+:root {
+  --bg: #0e2031;
+  --panel: #15304a;
+  --panel-2: #1c3c5a;
+  --line: #2b5276;
+  --ice: #e8f4fb;
+  --muted: #9cbcd3;
+  --p1: #ff8a3d;
+  --p2: #45d0e6;
+  --gold: #f5c84c;
+  --bad: #ff6b6b;
+  --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ice); font-family: var(--body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 18px 40px;
+}
+.wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
+h1 { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 5vw, 3rem); line-height: .95; margin: 0; letter-spacing: .01em; text-transform: uppercase; }
+h1 span { color: var(--gold); }
+.lede { margin: 0; color: var(--muted); max-width: 60ch; }
+
+.setup { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.label { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: inherit; font-weight: 600; color: var(--muted); background: transparent; border: 0; padding: 7px 12px; cursor: pointer; line-height: 1.15; text-align: left; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button small { display: block; font-weight: 500; font-size: .74rem; opacity: .85; font-variant-numeric: tabular-nums; }
+.seg button[aria-pressed="true"] { background: var(--ice); color: var(--bg); }
+.seg button:disabled { cursor: not-allowed; opacity: .55; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.start { margin-left: auto; font: inherit; font-family: var(--display); font-weight: 800; font-size: 1.35rem; letter-spacing: .04em; text-transform: uppercase; background: var(--gold); color: #1a1406; border: 0; border-radius: 8px; padding: 10px 22px; cursor: pointer; }
+.start:disabled { opacity: .5; cursor: default; }
+.start kbd { font-family: var(--body); font-size: .7rem; font-weight: 700; background: rgba(0,0,0,.15); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: middle; }
+
+.arena { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.side { position: relative; min-width: 0; background: var(--panel); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.side + .side { border-left: 3px solid var(--bg); }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.name { font: inherit; font-family: var(--display); font-weight: 800; font-size: 1.6rem; text-transform: uppercase; color: var(--pc); background: transparent; border: 0; border-bottom: 2px dashed transparent; width: 11ch; min-width: 0; padding: 0; }
+.name:hover { border-bottom-color: var(--line); }
+.keys { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
+.keys kbd { display: inline-grid; place-items: center; min-width: 2em; height: 2em; font-family: var(--body); font-weight: 700; color: var(--ice); background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; transition: transform .05s, background .05s; }
+.keys kbd.hit { transform: translateY(2px); background: var(--pc); color: var(--bg); }
+.track { position: relative; height: 220px; border-radius: 8px; overflow: hidden; background: #0b1a29; }
+.track canvas { display: block; width: 100%; height: 100%; }
+.warn { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: var(--bad); color: #fff; font-weight: 700; font-size: .8rem; padding: 3px 10px; border-radius: 99px; opacity: 0; transition: opacity .15s; pointer-events: none; white-space: nowrap; }
+.warn.show { opacity: 1; }
+.live { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--panel-2); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+.stat b { display: block; font-family: var(--display); font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.meter { height: 10px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--pc); border-radius: 99px; transition: width .08s linear; }
+.pads { display: none; gap: 8px; }
+.pads button { flex: 1; font: inherit; font-weight: 700; font-size: 1.1rem; padding: 18px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ice); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pads button:active { background: var(--pc); color: var(--bg); }
+@media (hover: none) and (pointer: coarse) { .pads { display: flex; } }
+
+/* results card that covers each side after a race */
+.result { position: absolute; inset: 0; background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.result-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.result-top h3 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 1.6rem; text-transform: uppercase; color: var(--pc); }
+.badge { font-family: var(--display); font-weight: 800; font-size: 1.05rem; letter-spacing: .06em; text-transform: uppercase; padding: 3px 12px; border-radius: 99px; background: var(--gold); color: #1a1406; }
+.badge.lose { background: var(--panel-2); color: var(--muted); }
+.big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.big b { font-family: var(--display); font-weight: 800; font-size: clamp(2.8rem, 6vw, 4rem); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ice); }
+.big span { color: var(--muted); font-weight: 600; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.trio .stat b { font-size: 1.35rem; }
+.theorem { border-top: 1px solid var(--line); padding-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-variant-numeric: tabular-nums; font-size: .92rem; }
+.theorem dt { color: var(--muted); }
+.theorem dd { margin: 0; text-align: right; }
+.theorem .eq { color: var(--gold); font-weight: 700; }
+.note { font-size: .8rem; color: var(--muted); margin: 0; }
+details { font-size: .85rem; color: var(--muted); }
+details summary { cursor: pointer; color: var(--ice); font-weight: 600; }
+details p { margin: 6px 0 0; }
+
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.count { font-family: var(--display); font-weight: 800; font-size: clamp(5rem, 16vw, 10rem); color: var(--gold); text-shadow: 0 6px 30px rgba(0,0,0,.55); line-height: 1; }
+.banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+.banner p { margin: 0; font-weight: 600; }
+.banner .ghost { font: inherit; font-weight: 600; background: transparent; color: var(--ice); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+
+.score { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.score-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.score-head h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 1.6rem; text-transform: uppercase; letter-spacing: .02em; }
+.tally { display: flex; gap: 18px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.tally div { display: flex; align-items: baseline; gap: 6px; }
+.tally b { font-family: var(--display); font-size: 2.2rem; font-weight: 800; line-height: 1; }
+.tally span { color: var(--muted); font-weight: 600; }
+.reset { font: inherit; font-weight: 600; font-size: .85rem; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.reset.confirm { color: var(--bad); border-color: var(--bad); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+td.num, th.num { text-align: right; }
+td.win { color: var(--gold); font-weight: 700; }
+.empty { color: var(--muted); margin: 0; }
+
+@media (max-width: 760px) {
+  .arena { grid-template-columns: 1fr; }
+  .side + .side { border-left: 0; border-top: 3px solid var(--bg); }
+  .start { margin-left: 0; width: 100%; }
+  .trio, .live { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .keys kbd, .meter i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Bobsled <span>Push</span> Lab</h1>
+    <p class="lede">Alternate your two keys as fast as you can. Faster tapping means a harder push from your crew. When you reach the end of the push zone, your crew jumps in and the work you did shows up as kinetic energy.</p>
+  </header>
+
+  <section class="setup" aria-label="Race settings">
+    <div class="field">
+      <span class="label">Sled class (same for both)</span>
+      <div class="seg" id="seg-level"></div>
+    </div>
+    <div class="field">
+      <span class="label">Push distance</span>
+      <div class="seg" id="seg-dist"></div>
+    </div>
+    <div class="field">
+      <span class="label">Ice friction</span>
+      <div class="seg" id="seg-fric"></div>
+    </div>
+    <button class="start" id="start">Start race<kbd>Space</kbd></button>
+  </section>
+
+  <section class="arena" id="arena" aria-label="Race"></section>
+
+  <div class="banner" id="banner">
+    <p id="banner-text">Set the sled class, push distance, and friction, then press Start. Player 1 taps A and D. Player 2 taps J and L.</p>
+  </div>
+
+  <section class="score" aria-label="Scoreboard">
+    <div class="score-head">
+      <h2>Scoreboard</h2>
+      <div class="tally" id="tally"></div>
+      <button class="reset" id="reset">Reset scoreboard</button>
+    </div>
+    <div class="table-wrap" id="rounds"></div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // ---------- physics settings ----------
+  const LEVELS = {
+    amateur:    { name: "Amateurs",    mass: 250, riders: 1, desc: "1 rider" },
+    enthusiast: { name: "Enthusiasts", mass: 390, riders: 2, desc: "2 riders" },
+    olympian:   { name: "Olympians",   mass: 630, riders: 4, desc: "4 riders" }
+  };
+  const DISTANCES = [15, 30, 50];
+  const MU = 0.02;          // steel runners on ice, when friction is on
+  const G = 9.8;
+  const N_PER_TAP_RATE = 70; // newtons of push per tap-per-second
+  const F_MAX = 1120;        // cap = 16 taps per second
+  const WINDOW = 0.5;        // seconds used to measure tap rate
+  const TIME_LIMIT = 20;     // seconds before the push phase ends anyway
+
+  const settings = { level: "enthusiast", dist: 30, friction: false };
+  const PLAYERS = [
+    { id: 0, name: "Player 1", color: "var(--p1)", hex: "#ff8a3d", keys: ["KeyA", "KeyD"], labels: ["A", "D"] },
+    { id: 1, name: "Player 2", color: "var(--p2)", hex: "#45d0e6", keys: ["KeyJ", "KeyL"], labels: ["J", "L"] }
+  ];
+  const KEYMAP = {};
+  PLAYERS.forEach(p => p.keys.forEach((k, i) => KEYMAP[k] = { p: p.id, side: i }));
+
+  const fmt = (n, dp = 0) => Number(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+
+  // ---------- setup controls ----------
+  function seg(el, options, key) {
+    el.innerHTML = "";
+    options.forEach(o => {
+      const b = document.createElement("button");
+      b.type = "button"; b.id = `opt-${key}-${o.value}`;
+      b.innerHTML = o.html;
+      b.setAttribute("aria-pressed", String(settings[key] === o.value));
+      b.addEventListener("click", () => {
+        if (state !== "idle" && state !== "results") return;
+        settings[key] = o.value;
+        [...el.children].forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+        resetRunners(); showSetupHint();
+      });
+      el.appendChild(b);
+    });
+  }
+  seg(document.getElementById("seg-level"), Object.entries(LEVELS).map(([k, L]) => ({ value: k, html: `${L.name}<small>${L.mass} kg · ${L.desc}</small>` })), "level");
+  seg(document.getElementById("seg-dist"), DISTANCES.map(d => ({ value: d, html: `${d} m` })), "dist");
+  seg(document.getElementById("seg-fric"), [{ value: false, html: "Off" }, { value: true, html: `On<small>μ = ${MU}</small>` }], "friction");
+  function lockSetup(lock) { document.querySelectorAll(".seg button").forEach(b => b.disabled = lock); }
+
+  // ---------- build the two sides ----------
+  const arena = document.getElementById("arena");
+  const ui = PLAYERS.map(p => {
+    const side = document.createElement("div");
+    side.className = "side"; side.style.setProperty("--pc", p.color);
+    side.innerHTML = `
+      <div class="side-head">
+        <input class="name" id="name-${p.id}" value="${p.name}" maxlength="14" aria-label="Player ${p.id + 1} name">
+        <div class="keys">tap <kbd>${p.labels[0]}</kbd> <kbd>${p.labels[1]}</kbd> in turn</div>
+      </div>
+      <div class="track"><canvas></canvas><div class="warn">Alternate ${p.labels[0]} and ${p.labels[1]}!</div></div>
+      <div class="live">
+        <div class="stat"><b data-f>0 N</b><span>Push force now</span></div>
+        <div class="stat"><b data-v>0.00 m/s</b><span>Speed</span></div>
+        <div class="stat"><b data-x>0.0 m</b><span>Distance pushed</span></div>
+      </div>
+      <div class="meter" title="Push force"><i></i></div>
+      <div class="pads"><button type="button">${p.labels[0]}</button><button type="button">${p.labels[1]}</button></div>`;
+    arena.appendChild(side);
+    const nameInput = side.querySelector(".name");
+    nameInput.addEventListener("input", () => { p.name = nameInput.value.trim() || `Player ${p.id + 1}`; renderScore(); });
+    nameInput.addEventListener("keydown", e => { if (e.key === "Enter") nameInput.blur(); });
+    side.querySelectorAll(".pads button").forEach((b, i) => b.addEventListener("pointerdown", e => { e.preventDefault(); tap(p.id, i); }));
+    return {
+      side, canvas: side.querySelector("canvas"), track: side.querySelector(".track"), warn: side.querySelector(".warn"),
+      kbd: side.querySelectorAll(".keys kbd"), f: side.querySelector("[data-f]"), v: side.querySelector("[data-v]"),
+      x: side.querySelector("[data-x]"), meter: side.querySelector(".meter i"), result: null
+    };
+  });
+  const overlay = document.createElement("div"); overlay.className = "overlay";
+  overlay.innerHTML = `<div class="count" id="count" hidden></div>`;
+  arena.appendChild(overlay);
+  const countEl = overlay.querySelector("#count");
+
+  // ---------- runner (sled) state ----------
+  let runners = [];
+  function newRunner() {
+    return { x: 0, v: 0, KE: 0, Wapp: 0, Wfric: 0, Fdt: 0, t: 0, F: 0, taps: [], last: null,
+             done: false, timedOut: false, vEnd: 0, pushTime: 0, stride: 0, dist: 0 };
+  }
+  function resetRunners() {
+    runners = PLAYERS.map(newRunner);
+    ui.forEach(u => { if (u.result) { u.result.remove(); u.result = null; } });
+    updateLive();
+  }
+
+  // ---------- input ----------
+  let warnTimers = [0, 0];
+  function tap(pid, side) {
+    const kb = ui[pid].kbd[side];
+    kb.classList.add("hit"); setTimeout(() => kb.classList.remove("hit"), 70);
+    if (state !== "racing") return;
+    const r = runners[pid];
+    if (r.done) return;
+    if (r.last === side) {         // same key twice: does not count
+      ui[pid].warn.classList.add("show");
+      clearTimeout(warnTimers[pid]);
+      warnTimers[pid] = setTimeout(() => ui[pid].warn.classList.remove("show"), 500);
+      return;
+    }
+    r.last = side; r.stride++;
+    r.taps.push(performance.now() / 1000);
+  }
+  document.addEventListener("keydown", e => {
+    const inInput = e.target instanceof HTMLInputElement;
+    const m = KEYMAP[e.code];
+    if (m && !inInput) {
+      e.preventDefault();
+      if (!e.repeat) tap(m.p, m.side);
+      return;
+    }
+    if (e.code === "Space" && !inInput && !(e.target instanceof HTMLButtonElement)) {
+      e.preventDefault();
+      if (state === "idle" || state === "results") startRace();
+    }
+  });
+
+  // ---------- race flow ----------
+  let state = "idle", stateT = 0, raceStart = 0;
+  const startBtn = document.getElementById("start");
+  startBtn.addEventListener("click", () => { if (state === "idle" || state === "results") startRace(); });
+
+  function startRace() {
+    if (document.activeElement) document.activeElement.blur();
+    resetRunners();
+    state = "countdown"; stateT = performance.now() / 1000;
+    startBtn.disabled = true; lockSetup(true);
+    setBanner(`${LEVELS[settings.level].name}: ${LEVELS[settings.level].mass} kg sled, ${settings.dist} m push, friction ${settings.friction ? "on" : "off"}. Get ready.`);
+  }
+
+  function stepRunner(r, dt, now) {
+    const L = LEVELS[settings.level], m = L.mass, d = settings.dist;
+    const f = settings.friction ? MU * m * G : 0;
+    if (r.done) {                  // coasting after the crew jumps in (visual only)
+      if (f > 0 && r.v > 0) { r.v = Math.max(0, r.v - (f / m) * dt); }
+      r.dist += r.v * dt;
+      return;
+    }
+    while (r.taps.length && now - r.taps[0] > WINDOW) r.taps.shift();
+    const rate = r.taps.length / WINDOW;
+    const F = Math.min(N_PER_TAP_RATE * rate, F_MAX);
+    r.F = F;
+    let dtUsed = dt;
+    let dx = 0;
+    if (r.v > 0 || F > f) {
+      const a = (F - f) / m;
+      dx = Math.max(0, r.v * dt + 0.5 * a * dt * dt);
+      // slowing to a stop: end exactly where KE reaches zero
+      if (F < f && r.KE - (f - F) * dx < 0) dx = r.KE / (f - F);
+      if (r.x + dx >= d) {
+        const full = dx; dx = d - r.x;
+        dtUsed = full > 0 ? dt * (dx / full) : dt;
+        r.done = true;
+      }
+      // work-energy update: KE changes by net force times displacement
+      r.KE = Math.max(0, r.KE + (F - f) * dx);
+      r.Wapp += F * dx;
+      r.Wfric += f * dx;
+      r.x += dx;
+      r.v = Math.sqrt(2 * r.KE / m);
+    }
+    r.Fdt += F * dtUsed;
+    r.t += dtUsed;
+    if (r.done) { r.pushTime = r.t; r.dist = r.x; r.F = 0; r.vEnd = r.v; }
+  }
+
+  function setBanner(html, withNext) {
+    const b = document.getElementById("banner");
+    b.innerHTML = `<p>${html}</p>` + (withNext ? `<button class="ghost" id="again">Race again (Space)</button>` : "");
+    if (withNext) b.querySelector("#again").addEventListener("click", startRace);
+  }
+  function showSetupHint() {
+    if (state !== "idle" && state !== "results") return;
+    const L = LEVELS[settings.level];
+    setBanner(`Ready: ${L.name} (${L.mass} kg), ${settings.dist} m push, friction ${settings.friction ? `on (μ = ${MU})` : "off"}. Player 1 taps A and D. Player 2 taps J and L. Press Start or Space.`);
+  }
+
+  function finishRace() {
+    state = "results";
+    startBtn.disabled = false; lockSetup(false);
+    const L = LEVELS[settings.level];
+    const vs = runners.map(r => r.vEnd);
+    let winner = -1;
+    if (Math.abs(vs[0] - vs[1]) >= 0.005) winner = vs[0] > vs[1] ? 0 : 1;
+    runners.forEach((r, i) => showResult(i, r, winner));
+    const round = {
+      level: settings.level, dist: settings.dist, friction: settings.friction,
+      v: vs.map(v => +v.toFixed(2)), F: runners.map(r => r.x > 0 ? +(r.Wapp / r.x).toFixed(1) : 0), winner
+    };
+    scores.rounds.push(round);
+    if (winner >= 0) scores.wins[winner]++;
+    saveScores(); renderScore();
+    const msg = winner < 0
+      ? `Tie! Both sleds left the push zone at ${fmt(vs[0], 2)} m/s.`
+      : `${PLAYERS[winner].name} wins round ${scores.rounds.length}: ${fmt(vs[winner], 2)} m/s vs ${fmt(vs[1 - winner], 2)} m/s. Same mass and distance, so the bigger average force did more work.`;
+    setBanner(msg, true);
+  }
+
+  function showResult(i, r, winner) {
+    const L = LEVELS[settings.level], m = L.mass;
+    const d = r.x;
+    const Favg = d > 0 ? r.Wapp / d : 0;
+    const Ftime = r.t > 0 ? r.Fdt / r.t : 0;
+    const fr = settings.friction ? MU * m * G : 0;
+    const vf = r.vEnd;
+    const KE = 0.5 * m * vf * vf;
+    const el = document.createElement("div");
+    el.className = "result";
+    const badge = winner < 0 ? `<span class="badge lose">Tie</span>` : winner === i ? `<span class="badge">Winner</span>` : `<span class="badge lose">2nd</span>`;
+    const short = r.timedOut ? `<p class="note">Time ran out after ${TIME_LIMIT} s, so the push ended at ${fmt(d, 1)} m instead of ${settings.dist} m.</p>` : "";
+    const Fg = m * G;
+    const theorem = `
+        <dt>Work by crew push (θ = 0°)</dt><dd>${fmt(Favg, 1)} N × ${fmt(d, 1)} m × cos 0° = ${fmt(r.Wapp)} J</dd>
+        <dt>Work by gravity (θ = 90°)</dt><dd>${fmt(Fg, 1)} N × ${fmt(d, 1)} m × cos 90° = 0 J</dd>
+        <dt>Work by normal force (θ = 90°)</dt><dd>${fmt(Fg, 1)} N × ${fmt(d, 1)} m × cos 90° = 0 J</dd>` +
+      (settings.friction ? `
+        <dt>Friction force, f = μmg</dt><dd>${MU} × ${m} kg × ${G} m/s² = ${fmt(fr, 1)} N</dd>
+        <dt>Work by friction (θ = 180°)</dt><dd>${fmt(fr, 1)} N × ${fmt(d, 1)} m × cos 180° = −${fmt(r.Wfric)} J</dd>` : "") + `
+        <dt class="eq">Net work, ΣFd cos θ</dt><dd class="eq">${fmt(r.Wapp - r.Wfric)} J</dd>
+        <dt class="eq">Kinetic energy, ½mv²</dt><dd class="eq">½ × ${m} kg × (${fmt(vf, 2)} m/s)² = ${fmt(KE)} J</dd>`;
+    el.innerHTML = `
+      <div class="result-top"><h3>${escapeHtml(PLAYERS[i].name)}</h3>${badge}</div>
+      <div class="big"><b>${fmt(vf, 2)}</b><span>m/s at the jump-in line</span></div>
+      <div class="trio">
+        <div class="stat"><b>${fmt(Favg, 1)} N</b><span>Avg push force</span></div>
+        <div class="stat"><b>${fmt(d, 1)} m</b><span>Push distance</span></div>
+        <div class="stat"><b>${m} kg</b><span>Sled + crew</span></div>
+      </div>
+      ${short}
+      <p class="note" style="margin:0">W = Fd cos θ, where θ is the angle between the force and the sled's displacement.</p>
+      <dl class="theorem">${theorem}</dl>
+      <p class="note">Values you calculate from the rounded numbers may differ slightly.</p>
+      <details><summary>Force averaged over time</summary>
+        <p>Pushing took ${fmt(r.t, 2)} s. Averaged over that time, your force was ${fmt(Ftime, 1)} N. That is different from ${fmt(Favg, 1)} N because the sled covers more ground per second as it speeds up, so late pushes count for more distance. Only the force averaged over distance gives W = Fd cos θ.</p>
+      </details>`;
+    ui[i].side.appendChild(el);
+    ui[i].result = el;
+  }
+  function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+  // ---------- scoreboard ----------
+  let scores = { wins: [0, 0], rounds: [] };
+  try { const s = JSON.parse(localStorage.getItem("bobsled-push-scores") || "null"); if (s && s.rounds) scores = s; } catch (e) {}
+  function saveScores() { try { localStorage.setItem("bobsled-push-scores", JSON.stringify(scores)); } catch (e) {} }
+  const resetBtn = document.getElementById("reset");
+  let resetArmed = false, resetTimer = 0;
+  resetBtn.addEventListener("click", () => {
+    if (!resetArmed) {
+      resetArmed = true; resetBtn.classList.add("confirm"); resetBtn.textContent = "Click again to clear";
+      resetTimer = setTimeout(() => { resetArmed = false; resetBtn.classList.remove("confirm"); resetBtn.textContent = "Reset scoreboard"; }, 3000);
+      return;
+    }
+    clearTimeout(resetTimer); resetArmed = false; resetBtn.classList.remove("confirm"); resetBtn.textContent = "Reset scoreboard";
+    scores = { wins: [0, 0], rounds: [] }; saveScores(); renderScore();
+  });
+  function renderScore() {
+    document.getElementById("tally").innerHTML = PLAYERS.map(p =>
+      `<div><b style="color:${p.color}">${scores.wins[p.id]}</b><span>${escapeHtml(p.name)}</span></div>`).join("");
+    const wrap = document.getElementById("rounds");
+    if (!scores.rounds.length) { wrap.innerHTML = `<p class="empty">No rounds yet. Each race adds a row here with both final speeds.</p>`; return; }
+    const best = [0, 1].map(i => Math.max(...scores.rounds.map(r => r.v[i])));
+    wrap.innerHTML = `<table>
+      <thead><tr><th>Round</th><th>Sled class</th><th class="num">Mass</th><th class="num">Distance</th><th>Friction</th>
+      <th class="num">${escapeHtml(PLAYERS[0].name)} v</th><th class="num">${escapeHtml(PLAYERS[0].name)} F̄</th>
+      <th class="num">${escapeHtml(PLAYERS[1].name)} v</th><th class="num">${escapeHtml(PLAYERS[1].name)} F̄</th><th>Winner</th></tr></thead>
+      <tbody>${scores.rounds.map((r, n) => `<tr>
+        <td>${n + 1}</td><td>${LEVELS[r.level].name}</td><td class="num">${LEVELS[r.level].mass} kg</td><td class="num">${r.dist} m</td><td>${r.friction ? "On" : "Off"}</td>
+        <td class="num ${r.winner === 0 ? "win" : ""}">${fmt(r.v[0], 2)} m/s</td><td class="num">${fmt(r.F[0], 1)} N</td>
+        <td class="num ${r.winner === 1 ? "win" : ""}">${fmt(r.v[1], 2)} m/s</td><td class="num">${fmt(r.F[1], 1)} N</td>
+        <td>${r.winner < 0 ? "Tie" : escapeHtml(PLAYERS[r.winner].name)}</td></tr>`).reverse().join("")}</tbody></table>
+      <p class="note" style="margin-top:8px">Best speeds this session: ${escapeHtml(PLAYERS[0].name)} ${fmt(best[0], 2)} m/s, ${escapeHtml(PLAYERS[1].name)} ${fmt(best[1], 2)} m/s. F̄ is the average push force over the push distance.</p>`;
+  }
+
+  // ---------- drawing ----------
+  const ctxs = ui.map(u => u.canvas.getContext("2d"));
+  function sizeCanvas(u, i) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = u.track.clientWidth, h = u.track.clientHeight;
+    u.canvas.width = Math.round(w * dpr); u.canvas.height = Math.round(h * dpr);
+    ctxs[i].setTransform(dpr, 0, 0, dpr, 0, 0);
+    u.w = w; u.h = h;
+  }
+  const ro = new ResizeObserver(() => ui.forEach(sizeCanvas));
+  ui.forEach(u => ro.observe(u.track));
+  ui.forEach(sizeCanvas);
+
+  function draw(i, tNow) {
+    const u = ui[i], ctx = ctxs[i], r = runners[i], p = PLAYERS[i];
+    const W = u.w, H = u.h; if (!W) return;
+    const L = LEVELS[settings.level], d = settings.dist;
+    const ground = H * 0.68;
+    const x0 = 64, x1 = W * 0.74;
+    const scale = (x1 - x0) / d;
+
+    // night sky + floodlight haze
+    const sky = ctx.createLinearGradient(0, 0, 0, ground);
+    sky.addColorStop(0, "#0a1826"); sky.addColorStop(1, "#16324d");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    for (let k = 0; k < 4; k++) {
+      const lx = W * (0.15 + k * 0.25);
+      const g = ctx.createRadialGradient(lx, 8, 0, lx, 8, 90);
+      g.addColorStop(0, "rgba(230,244,251,.22)"); g.addColorStop(1, "rgba(230,244,251,0)");
+      ctx.fillStyle = g; ctx.fillRect(lx - 90, 0, 180, 100);
+      ctx.fillStyle = "#e8f4fb"; ctx.fillRect(lx - 6, 6, 12, 3);
+    }
+    // ice
+    const ice = ctx.createLinearGradient(0, ground, 0, H);
+    ice.addColorStop(0, "#cfe7f5"); ice.addColorStop(1, "#8fb8d4");
+    ctx.fillStyle = ice; ctx.fillRect(0, ground, W, H - ground);
+    // push zone tint
+    ctx.fillStyle = p.hex + "33"; ctx.fillRect(x0, ground, x1 - x0, H - ground);
+    // side wall
+    ctx.fillStyle = "#24476a"; ctx.fillRect(0, ground - 10, W, 10);
+    ctx.fillStyle = "#e8f4fb"; ctx.fillRect(0, ground - 1, W, 2);
+
+    // ticks
+    const step = d <= 15 ? 5 : 10;
+    ctx.font = "600 11px Barlow, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let m = 0; m <= d; m += step) {
+      const tx = x0 + m * scale;
+      ctx.fillStyle = "#3d6386"; ctx.fillRect(tx - 0.5, ground, 1, 10);
+      ctx.fillStyle = "#1c3c5a"; ctx.fillText(`${m} m`, tx, ground + 13);
+    }
+    // start and jump-in lines
+    ctx.fillStyle = "#e8f4fb"; ctx.fillRect(x0 - 1, ground - 70, 2, 70);
+    ctx.fillStyle = p.hex; ctx.fillRect(x1 - 1.5, ground - 90, 3, 90 + (H - ground));
+    ctx.textBaseline = "bottom"; ctx.fillStyle = "#e8f4fb"; ctx.font = "700 11px Barlow, sans-serif";
+    ctx.fillText("START", x0, ground - 72);
+    ctx.fillText(`JUMP IN · ${d} m`, Math.min(x1, W - 48), ground - 92);
+
+    // sled position
+    const pos = r.done ? r.dist : r.x;
+    const sx = x0 + pos * scale;
+    const len = 50, ht = 18, sy = ground - 4;
+    if (sx - len < W + 20) {
+      // speed streaks
+      if (r.v > 2) {
+        ctx.strokeStyle = "rgba(232,244,251,.35)"; ctx.lineWidth = 1.5;
+        const n = Math.min(5, Math.floor(r.v / 2));
+        for (let k = 0; k < n; k++) {
+          const yy = sy - 4 - k * 4, ll = 10 + r.v * 2;
+          ctx.beginPath(); ctx.moveTo(sx - len - 6 - (k % 2) * 8, yy); ctx.lineTo(sx - len - 6 - ll, yy); ctx.stroke();
+        }
+      }
+      // runners
+      ctx.strokeStyle = "#2a3b4c"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(sx - len + 2, sy); ctx.lineTo(sx + 4, sy); ctx.quadraticCurveTo(sx + 10, sy, sx + 10, sy - 6); ctx.stroke();
+      // body
+      ctx.fillStyle = p.hex;
+      ctx.beginPath();
+      ctx.moveTo(sx - len, sy - 3);
+      ctx.lineTo(sx - len, sy - ht);
+      ctx.lineTo(sx - 14, sy - ht);
+      ctx.quadraticCurveTo(sx + 6, sy - ht, sx + 8, sy - 6);
+      ctx.lineTo(sx + 4, sy - 3);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(sx - len + 4, sy - ht + 3, len - 22, 3);
+
+      const crew = L.riders;
+      if (r.done) {
+        // crew tucked in: helmets above the sled
+        for (let k = 0; k < crew; k++) {
+          const hx = sx - 18 - k * ((len - 22) / Math.max(1, crew - 1 || 1)) * (crew > 1 ? 1 : 0);
+          ctx.fillStyle = "#e8f4fb"; ctx.beginPath(); ctx.arc(hx, sy - ht - 4, 5, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        // pushers behind the sled
+        const phase = r.stride % 2;
+        for (let k = 0; k < crew; k++) {
+          const bx = sx - len - 8 - k * 15;
+          const lean = 10;
+          ctx.strokeStyle = "#e8f4fb"; ctx.lineWidth = 3;
+          const hipX = bx - 4, hipY = sy - 14, shX = bx + lean - 4, shY = sy - 30;
+          ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(shX, shY); ctx.stroke();           // torso
+          ctx.beginPath(); ctx.moveTo(shX, shY + 2); ctx.lineTo(bx + 10, sy - 18); ctx.stroke();  // arms to sled
+          const a = (k + phase) % 2 ? 1 : -1;
+          ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(hipX - 8 * a, sy); ctx.stroke();    // legs
+          ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(hipX + 6 * a, sy - 3); ctx.stroke();
+          ctx.fillStyle = k === 0 ? p.hex : "#e8f4fb";
+          ctx.beginPath(); ctx.arc(shX + 4, shY - 5, 5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    // timer
+    if (state === "racing" || state === "finishing") {
+      const el = Math.min(TIME_LIMIT, tNow - raceStart);
+      ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.fillStyle = "#e8f4fb"; ctx.font = "700 13px Barlow, sans-serif";
+      ctx.fillText(r.done ? `pushed in ${r.pushTime.toFixed(2)} s` : `${el.toFixed(1)} s`, W - 10, 10);
+    }
+  }
+
+  function updateLive() {
+    const L = LEVELS[settings.level];
+    runners.forEach((r, i) => {
+      ui[i].f.textContent = `${fmt(r.F)} N`;
+      ui[i].v.textContent = `${fmt(r.v, 2)} m/s`;
+      ui[i].x.textContent = `${fmt(r.x, 1)} m`;
+      ui[i].meter.style.width = `${(r.F / F_MAX) * 100}%`;
+    });
+  }
+
+  // ---------- main loop ----------
+  let lastT = performance.now() / 1000;
+  function frame() {
+    const now = performance.now() / 1000;
+    let dt = Math.min(0.05, now - lastT); lastT = now;
+
+    if (state === "countdown") {
+      const left = 3 - (now - stateT);
+      countEl.hidden = false;
+      if (left > 0) countEl.textContent = Math.ceil(left);
+      else { countEl.textContent = "GO!"; state = "racing"; raceStart = now; runners.forEach(r => { r.taps = []; r.last = null; }); }
+    } else if (state === "racing" && now - raceStart > 0.6) {
+      countEl.hidden = true;
+    }
+
+    if (state === "racing" || state === "finishing" || state === "results") {
+      const sub = 8, h = dt / sub;
+      for (let s = 0; s < sub; s++) runners.forEach(r => stepRunner(r, h, now));
+    }
+    if (state === "racing") {
+      if (now - raceStart >= TIME_LIMIT) {
+        runners.forEach(r => { if (!r.done) { r.done = true; r.timedOut = true; r.pushTime = r.t; r.dist = r.x; r.F = 0; r.vEnd = r.v; } });
+      }
+      if (runners.every(r => r.done)) { state = "finishing"; stateT = now; countEl.hidden = true; }
+    }
+    if (state === "finishing" && now - stateT > 1.1) finishRace();
+
+    updateLive();
+    ui.forEach((_, i) => draw(i, now));
+    requestAnimationFrame(frame);
+  }
+
+  resetRunners();
+  renderScore();
+  showSetupHint();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
