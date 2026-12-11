@@ -1,0 +1,399 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Chain Reaction</title>
+<meta name="claude:search" content="A snake-style review game for accelerated chemistry on chemical reactions and equations. A question appears above the board and the player steers a growing chain of model-kit atoms into the correct answer while avoiding the wrong answers, the walls and its own tail. Covers reaction types, balancing, energy, state symbols, the activity series and precipitates. Arcade review game like Snake.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500;600;700&family=Rubik:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: classroom arcade game, lively but readable
+   IDEA a molecular model kit on a black epoxy lab bench; answers are reagent-bottle labels
+   PICTURE the board itself: a chain of CPK-coloured atoms crawling between paper labels
+   COLOUR bench black-green, label cream, CPK red/white/blue/yellow on the chain, page in lab-wall grey
+   TYPE Rubik 800 for title and numbers + Noto Sans for chemistry (full subscript coverage)
+   LAYOUT top bar with title, score, lives; question card; board fills the rest; d-pad under it on touch */
+:root{color-scheme:light dark;--bg:light-dark(#e4e8e1,#0e1311);--ink:light-dark(#18201c,#e8ece6);--soft:light-dark(#56635c,#9aa89f);--card:light-dark(#fbfaf5,#18201c);--edge:light-dark(#c9d0c6,#2b3630);--red:#e8443a;--gold:#f2b51c;--green:#2f9e5b;--blue:#3d6fe0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding-block:12px 16px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font:800 clamp(24px,3.4vw,34px)/1.05 Rubik,system-ui,sans-serif;letter-spacing:-.02em;margin:0;margin-right:auto}
+h1 span{color:var(--red)}
+.stat{display:flex;align-items:baseline;gap:6px;font-size:14px;color:var(--soft)}
+.stat b{font:800 22px/1 Rubik,system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.lives{display:flex;gap:5px}
+.lives i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9b90,var(--red) 55%,#9c211a);display:block}
+.lives i.off{background:var(--edge)}
+.btn-ghost{font:600 14px "Noto Sans",sans-serif;background:none;border:1px solid var(--edge);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+.qcard{background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:12px 16px 14px;position:relative;overflow:hidden}
+.qmeta{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--soft);font-weight:600}
+.qtext{font-size:clamp(17px,2vw,21px);font-weight:600;margin-top:2px;min-height:1.45em}
+.fb{font-size:14px;font-weight:600;min-height:1.3em;margin-top:2px}
+.fb.ok{color:var(--green)}.fb.bad{color:var(--red)}
+.readbar{position:absolute;left:0;bottom:0;height:4px;background:var(--gold);width:0}
+.stage{position:relative;display:flex;justify-content:center}
+canvas{display:block;border-radius:14px;box-shadow:0 0 0 6px #2b2f2c,0 0 0 7px #4a504b;touch-action:none;background:#16201c}
+.ov{position:absolute;inset:0;display:grid;place-items:center;padding:16px}
+.panel{background:var(--card);color:var(--ink);border-radius:14px;padding:22px 24px;max-width:520px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.35);max-height:100%;overflow:auto}
+.panel h2{font:800 30px/1.05 Rubik,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.panel p{margin:0 0 12px;color:var(--soft)}
+.rules{margin:0 0 14px;padding-left:20px}
+.rules li{margin-bottom:4px}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:16px}
+.opts label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--soft)}
+select{font:16px "Noto Sans",sans-serif;padding:8px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--ink)}
+.go{font:800 18px Rubik,system-ui,sans-serif;background:var(--red);color:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;min-height:48px}
+.go:hover{filter:brightness(1.08)}
+.go.alt{background:var(--blue)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.big{display:flex;gap:24px;margin:6px 0 14px}
+.big div{font-size:13px;color:var(--soft);font-weight:600}
+.big b{display:block;font:800 36px/1 Rubik,system-ui,sans-serif;color:var(--ink)}
+.miss{margin:0 0 16px;padding:0;list-style:none;border-top:1px solid var(--edge)}
+.miss li{padding:8px 0;border-bottom:1px solid var(--edge);font-size:14px}
+.miss .a{color:var(--green);font-weight:700}
+.miss .w{color:var(--red)}
+.keys{font-size:13px;color:var(--soft);text-align:center}
+kbd{font:600 12px "Noto Sans",sans-serif;border:1px solid var(--edge);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--card)}
+.pad{display:none;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,50px);gap:6px;justify-content:center}
+.pad button{font:800 22px Rubik,sans-serif;border-radius:10px;border:1px solid var(--edge);background:var(--card);color:var(--ink);touch-action:manipulation}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+@media(pointer:coarse){.pad{display:grid}.keys{display:none}}
+@media(max-width:600px){.stat{font-size:13px}.stat b{font-size:19px}.panel{padding:18px}.panel h2{font-size:25px}}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <h1>Chain <span>Reaction</span></h1>
+    <div class="stat">Score <b id="score">0</b></div>
+    <div class="stat">Chain <b id="len">3</b></div>
+    <div class="lives" id="lives" aria-label="Lives"></div>
+    <button class="btn-ghost" id="snd" type="button">Sound off</button>
+  </div>
+  <div class="qcard">
+    <div class="qmeta"><span id="qnum">Chapter 7 review</span><span id="hint">Eat the correct answer</span></div>
+    <div class="qtext" id="qtext" aria-live="polite">Steer the chain into the right answer. Avoid the wrong ones.</div>
+    <div class="fb" id="fb"></div>
+    <div class="readbar" id="readbar"></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="board" aria-label="Game board"></canvas>
+    <div class="ov" id="menu">
+      <div class="panel">
+        <h2>Chain Reaction</h2>
+        <p>Chapter 7 review: reactions and equations.</p>
+        <ul class="rules">
+          <li>A question appears above the board, and the answers appear as labels on the board.</li>
+          <li>Eat the <b>correct</b> label and your chain grows one atom.</li>
+          <li>A wrong label, a wall or your own tail costs a life. You have 3.</li>
+        </ul>
+        <div class="opts">
+          <label for="speed">Speed<select id="speed"><option value="slow">Slow</option><option value="medium" selected>Medium</option><option value="fast">Fast</option></select></label>
+          <label for="count">Questions<select id="count"><option value="15">15</option><option value="25" selected>25</option><option value="all">All (46)</option></select></label>
+        </div>
+        <button class="go" id="start" type="button">Start</button>
+      </div>
+    </div>
+    <div class="ov" id="pause" hidden><div class="panel"><h2>Paused</h2><p>Press Space or the button to keep going.</p><button class="go" id="resume" type="button">Resume</button></div></div>
+    <div class="ov" id="over" hidden>
+      <div class="panel">
+        <h2 id="otitle">Game over</h2>
+        <div class="big"><div>Score<b id="oscore">0</b></div><div>Correct<b id="ocorrect">0</b></div><div>Best<b id="obest">0</b></div></div>
+        <div id="mwrap"><p>Questions to review</p><ul class="miss" id="miss"></ul></div>
+        <div class="row"><button class="go" id="again" type="button">Play again</button><button class="go alt" id="practice" type="button">Practice missed</button><button class="btn-ghost" id="menuBtn" type="button">Settings</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="pad" id="pad"><button class="u" data-d="up" aria-label="Up">▲</button><button class="l" data-d="left" aria-label="Left">◀</button><button class="d" data-d="down" aria-label="Down">▼</button><button class="r" data-d="right" aria-label="Right">▶</button></div>
+  <div class="keys">Steer with <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Space</kbd> pauses or skips the reading pause</div>
+</div>
+
+<script>
+{
+const BANK=[
+{q:"Which observation is the strongest evidence that a chemical reaction occurred?",a:"Gas bubbles form on mixing",w:["Ice melts on the counter","Sugar dissolves in tea","Water boils into steam"]},
+{q:"Which of these is a physical change?",a:"Dry ice turns into a gas",w:["Wood burns","Iron rusts","Milk sours"]},
+{q:"Which is NOT evidence that a chemical reaction occurred?",a:"Water freezes into ice",w:["A gas is produced","A precipitate forms","Light is given off"]},
+{q:"Which situation is a chemical reaction rather than a physical change?",a:"A match burns",w:["Butter melts","Glass shatters","Alcohol evaporates"]},
+{q:"Which equation represents a single-displacement reaction?",a:"Cu + 2 AgNO₃ → Cu(NO₃)₂ + 2 Ag",w:["2 H₂ + O₂ → 2 H₂O","MgCO₃ → MgO + CO₂","KCl + AgNO₃ → AgCl + KNO₃"]},
+{q:"Which equation is an example of a double-displacement reaction?",a:"NaOH + HCl → NaCl + H₂O",w:["2 Mg + O₂ → 2 MgO","Fe + CuSO₄ → FeSO₄ + Cu","2 NaCl → 2 Na + Cl₂"]},
+{q:"Which equation represents decomposition?",a:"2 H₂O → 2 H₂ + O₂",w:["S + O₂ → SO₂","Cl₂ + 2 KBr → 2 KCl + Br₂","CaCl₂ + K₂CO₃ → CaCO₃ + 2 KCl"]},
+{q:"Which equation represents synthesis?",a:"2 Mg + O₂ → 2 MgO",w:["2 Al₂O₃ → 4 Al + 3 O₂","Zn + CuSO₄ → ZnSO₄ + Cu","2 C₂H₆ + 7 O₂ → 4 CO₂ + 6 H₂O"]},
+{q:"Which equation represents combustion of a fuel?",a:"C₂H₅OH + 3 O₂ → 2 CO₂ + 3 H₂O",w:["2 KBr + Cl₂ → 2 KCl + Br₂","CaO + H₂O → Ca(OH)₂","2 Ag₂O → 4 Ag + O₂"]},
+{q:"The reaction 2 Al + 3 CuCl₂ → 2 AlCl₃ + 3 Cu is classified as:",a:"single displacement",w:["synthesis","decomposition","double displacement"]},
+{q:"The reaction Pb(NO₃)₂ + 2 NaI → PbI₂ + 2 NaNO₃ is classified as:",a:"double displacement",w:["single displacement","synthesis","combustion"]},
+{q:"The reaction 2 NaHCO₃ → Na₂CO₃ + H₂O + CO₂ is classified as:",a:"decomposition",w:["synthesis","combustion","single displacement"]},
+{q:"The reaction 2 CH₃OH + 3 O₂ → 2 CO₂ + 4 H₂O is an example of:",a:"combustion",w:["decomposition","synthesis","double displacement"]},
+{q:"Which reaction is both a synthesis reaction and a combustion reaction?",a:"2 H₂ + O₂ → 2 H₂O",w:["2 C₂H₆ + 7 O₂ → 4 CO₂ + 6 H₂O","2 HgO → 2 Hg + O₂","CaO + CO₂ → CaCO₃"]},
+{q:"What are the products of the complete combustion of a hydrocarbon?",a:"CO₂ and H₂O",w:["CO and H₂","C and H₂O","O₂ and H₂"]},
+{q:"The general form A + B → AB represents which reaction type?",a:"synthesis",w:["decomposition","single displacement","double displacement"]},
+{q:"The general form AB + C → AC + B represents which reaction type?",a:"single displacement",w:["synthesis","decomposition","double displacement"]},
+{q:"An endothermic reaction is one in which:",a:"ΔH is positive",w:["ΔH is negative","heat is released","energy is a product"]},
+{q:"For the reaction 2 H₂O + 572 kJ → 2 H₂ + O₂, which statement is correct?",a:"ΔH = +572 kJ; endothermic",w:["ΔH = +572 kJ; exothermic","ΔH = −572 kJ; exothermic","ΔH = −572 kJ; endothermic"]},
+{q:"A reaction has ΔH = −286 kJ. If the energy is written into the equation, where does it go?",a:"On the product side",w:["On the reactant side","Above the arrow","It is never written"]},
+{q:"An instant cold pack feels cold after it is activated. The process inside is:",a:"endothermic",w:["exothermic","combustion","ΔH negative"]},
+{q:"In a chemical equation, the notation (aq) tells you a substance is:",a:"dissolved in water",w:["a solid","a liquid","a gas"]},
+{q:"In the equation 2 H₂(g) + O₂(g) → 2 H₂O(l), the (l) tells you water is:",a:"a liquid",w:["dissolved in water","a gas","a solid"]},
+{q:"What does an upward arrow (↑) next to a product indicate?",a:"A gas is produced",w:["A precipitate forms","Heat is added","A catalyst is used"]},
+{q:"What does the double arrow ⇌ in an equation indicate?",a:"The reaction is reversible",w:["Heat is supplied","A catalyst is present","A gas is produced"]},
+{q:"What does “Pt” written above the reaction arrow indicate?",a:"Platinum is a catalyst",w:["Platinum is a product","Heat is supplied","A precipitate forms"]},
+{q:"In the formula 3 H₂O, the number 3 is called a:",a:"coefficient",w:["subscript","superscript","state symbol"]},
+{q:"Which symbol next to a product shows that a precipitate forms?",a:"↓",w:["↑","Δ","⇌"]},
+{q:"Which formula is written correctly for a free element in an equation?",a:"O₂",w:["Cl","Na₂","He₂"]},
+{q:"Which element should be written as a diatomic molecule in an equation?",a:"Iodine",w:["Sodium","Argon","Copper"]},
+{q:"How many hydrogen atoms are represented by 3 Ca(OH)₂?",a:"6",w:["2","3","5"]},
+{q:"How many oxygen atoms are represented by 2 Fe₂(SO₄)₃?",a:"24",w:["12","8","14"]},
+{q:"In 2 C₄H₁₀ + 13 O₂ → 8 CO₂ + 10 H₂O, how many oxygen atoms are on the product side?",a:"26",w:["13","18","20"]},
+{q:"When N₂ + H₂ → NH₃ is balanced, what is the coefficient for H₂?",a:"3",w:["1","2","6"]},
+{q:"When Fe + O₂ → Fe₂O₃ is balanced, what is the coefficient for Fe?",a:"4",w:["2","3","6"]},
+{q:"When Na + H₂O → NaOH + H₂ is balanced, what is the coefficient for Na?",a:"2",w:["1","3","4"]},
+{q:"When CH₄ + O₂ → CO₂ + H₂O is balanced, what is the coefficient for O₂?",a:"2",w:["1","3","4"]},
+{q:"Chemical equations must be balanced because of the:",a:"law of conservation of mass",w:["activity series","periodic law","Charles's law"]},
+{q:"Changing a subscript in a formula while balancing an equation:",a:"changes the substance",w:["balances the oxygen","changes only the amount","has no effect"]},
+{q:"Use the activity series. Which reaction WILL occur?",a:"Zn + CuSO₄ → ?",w:["Cu + ZnSO₄ → ?","Ag + HCl → ?","Au + H₂O → ?"]},
+{q:"Use the activity series. Which reaction will NOT occur?",a:"Cu + HCl → ?",w:["Mg + HCl → ?","Fe + CuCl₂ → ?","K + H₂O → ?"]},
+{q:"Which halogen replacement reaction WILL occur?",a:"Cl₂ + 2 NaBr → ?",w:["Br₂ + 2 NaCl → ?","I₂ + 2 NaBr → ?","I₂ + 2 NaCl → ?"]},
+{q:"What are the products when magnesium reacts with hydrochloric acid?",a:"MgCl₂ + H₂",w:["MgH₂ + Cl₂","MgCl + H","No reaction"]},
+{q:"When aqueous AgNO₃ and NaCl are mixed, what is the formula of the precipitate?",a:"AgCl",w:["NaNO₃","AgNa","ClNO₃"]},
+{q:"One product formed when aqueous Ba(NO₃)₂ reacts with aqueous K₂SO₄ is:",a:"BaSO₄",w:["K(NO₃)₂","BaK₂","Ba₂SO₄"]},
+{q:"Which equation, with state symbols, shows solid calcium reacting with oxygen gas to form solid calcium oxide?",a:"2 Ca(s) + O₂(g) → 2 CaO(s)",w:["Ca(s) + O(g) → CaO(s)","Ca(s) + O₂(g) → CaO₂(s)","2 Ca(aq) + O₂(g) → 2 CaO(aq)"]}
+];
+const SPEEDS={slow:190,medium:140,fast:105};
+const CPK=[["#3a3f44","#1d2023"],["#e8443a","#9c211a"],["#f4f4f0","#b9bbb4"],["#3d6fe0","#1f3f94"],["#f2c230","#a9800f"]];
+const $=s=>document.querySelector(s);
+const cv=$("#board"),ctx=cv.getContext("2d"),stage=$("#stage");
+let G={cell:30,cols:30,rows:18,fs:15},S={mode:"menu",lives:3,score:0,body:[],from:[],blocks:[],fading:[],parts:[]};
+let sound=false,best=0,actx=null,settings={speed:"medium",count:"25"};
+try{best=+localStorage.getItem("chainReactionBest")||0}catch(e){}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function layout(){
+  const w=stage.clientWidth,top=stage.getBoundingClientRect().top+window.scrollY;
+  const padH=matchMedia("(pointer:coarse)").matches?130:46;
+  const h=Math.max(300,window.innerHeight-top-padH);
+  const cell=w>=760?30:w>=520?26:22;
+  G={cell,cols:Math.max(14,Math.floor((w-14)/cell)),rows:Math.min(22,Math.max(12,Math.floor((h-14)/cell))),fs:Math.round(cell*.5)};
+  size();
+}
+function size(){
+  const W=G.cols*G.cell,H=G.rows*G.cell,dpr=window.devicePixelRatio||1;
+  const sc=Math.min(1,(stage.clientWidth-14)/W);
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W*sc+"px";cv.style.height=H*sc+"px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+function font(fs){return `600 ${fs}px "Noto Sans",system-ui,sans-serif`}
+function blockWidth(t){
+  let fs=G.fs;ctx.font=font(fs);
+  let w=Math.ceil((ctx.measureText(t).width+G.cell*.7)/G.cell);
+  while(w>G.cols-2&&fs>10){fs--;ctx.font=font(fs);w=Math.ceil((ctx.measureText(t).width+G.cell*.7)/G.cell)}
+  return {w:Math.min(w,G.cols-2),fs};
+}
+function freeFor(x,y,w,placed){
+  if(x<1||y<1||x+w>G.cols-1||y>G.rows-2)return false;
+  for(const b of placed){if(y>=b.y-1&&y<=b.y+1&&x<b.x+b.w+1&&x+w>b.x-1)return false}
+  for(const s of S.body){if(Math.abs(s.y-y)<=1&&s.x>=x-1&&s.x<=x+w)return false}
+  const h=S.body[0];if(h){
+    for(let k=1;k<=7;k++){const px=h.x+S.dir.x*k,py=h.y+S.dir.y*k;if(py===y&&px>=x-1&&px<=x+w)return false}
+    if(Math.abs(h.x-(x+w/2))+Math.abs(h.y-y)<5)return false;
+  }
+  return true;
+}
+function placeBlocks(opts){
+  for(let tries=0;tries<40;tries++){
+    const placed=[];let ok=true;
+    for(const o of opts){
+      const {w,fs}=blockWidth(o.text);let spot=null;
+      for(let k=0;k<400&&!spot;k++){const x=1+(Math.random()*(G.cols-w-1)|0),y=1+(Math.random()*(G.rows-2)|0);if(freeFor(x,y,w,placed))spot={x,y}}
+      if(!spot){ok=false;break}
+      placed.push({...o,...spot,w,fs,alive:true,born:performance.now()});
+    }
+    if(ok)return placed;
+  }
+  return opts.map((o,i)=>({...o,...blockWidth(o.text),x:1,y:1+i*2,alive:true,born:performance.now()}));
+}
+function spawnSnake(len){
+  len=Math.max(3,Math.min(len,G.cols-8));
+  const y=Math.floor(G.rows/2),hx=Math.min(G.cols-4,len+2);
+  S.body=[];for(let i=0;i<len;i++)S.body.push({x:hx-i,y});
+  S.from=S.body.map(p=>({...p}));S.dir={x:1,y:0};S.queue=[];S.grow=0;
+}
+function newGame(list){
+  layout();
+  const n=settings.count==="all"?list.length:Math.min(list.length,+settings.count);
+  Object.assign(S,{qs:shuffle(list).slice(0,n),qi:-1,score:0,lives:3,correct:0,missed:[],fading:[],parts:[],blocks:[]});
+  spawnSnake(3);
+  ["#menu","#over","#pause"].forEach(s=>$(s).hidden=true);
+  nextQuestion();hud();
+}
+function nextQuestion(){
+  S.fading=S.blocks.filter(b=>b.alive).map(b=>({...b,dead:performance.now()}));
+  S.qi++;
+  if(S.qi>=S.qs.length)return endGame(true);
+  const Q=S.qs[S.qi];S.wrongHere=null;
+  S.blocks=placeBlocks(shuffle([{text:Q.a,correct:true},...Q.w.map(t=>({text:t,correct:false}))]));
+  $("#qnum").textContent=`Question ${S.qi+1} of ${S.qs.length}`;
+  $("#qtext").textContent=Q.q;
+  read(Math.min(4200,1400+Q.q.length*28));
+}
+function read(ms){S.mode="read";S.readStart=performance.now();S.readMs=ms;$("#hint").textContent="Read, then go (arrow key skips)"}
+function hud(){
+  $("#score").textContent=S.score||0;$("#len").textContent=S.body.length;
+  $("#lives").innerHTML=[0,1,2].map(i=>`<i class="${i<S.lives?"":"off"}"></i>`).join("");
+}
+function fb(t,c){const el=$("#fb");el.textContent=t;el.className="fb "+(c||"")}
+function burst(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=1+Math.random()*3.5;S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,color})}}
+function beep(f,d,type){
+  if(!sound)return;
+  try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.type=type||"square";o.frequency.value=f;g.gain.value=.06;g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+d)}catch(e){}
+}
+function step(){
+  if(S.queue.length)S.dir=S.queue.shift();
+  const h=S.body[0],nh={x:h.x+S.dir.x,y:h.y+S.dir.y};
+  if(nh.x<0||nh.y<0||nh.x>=G.cols||nh.y>=G.rows)return crash("You hit the wall.");
+  const tailMoves=S.grow===0;
+  for(let i=0;i<S.body.length-(tailMoves?1:0);i++)if(S.body[i].x===nh.x&&S.body[i].y===nh.y)return crash("You ran into your own chain.");
+  S.from=S.body.map(p=>({...p}));
+  S.body.unshift(nh);
+  if(S.grow>0)S.grow--;else S.body.pop();
+  const b=S.blocks.find(b=>b.alive&&b.y===nh.y&&nh.x>=b.x&&nh.x<b.x+b.w);
+  if(!b)return;
+  const cx=(b.x+b.w/2)*G.cell,cy=(b.y+.5)*G.cell;
+  b.alive=false;
+  if(b.correct){
+    S.grow++;S.correct++;S.score+=S.wrongHere?50:100;
+    burst(cx,cy,"#f2c230",26);burst(cx,cy,"#7be0a0",14);beep(660,.12);setTimeout(()=>beep(990,.15),90);
+    fb("Correct! "+b.text,"ok");nextQuestion();
+  }else{
+    S.lives--;burst(cx,cy,"#e8443a",22);beep(150,.25,"sawtooth");
+    const Q=S.qs[S.qi];
+    if(!S.wrongHere){S.wrongHere=b.text;S.missed.push({q:Q.q,a:Q.a,w:b.text,src:Q})}
+    fb(`Not “${b.text}”. Try another label.`,"bad");S.shake=performance.now();
+    if(S.lives<=0)return endGame(false);
+  }
+  hud();
+}
+function crash(msg){
+  S.lives--;S.mode="dying";S.dyingAt=performance.now();S.shake=S.dyingAt;beep(110,.35,"sawtooth");
+  const h=S.body[0];burst((h.x+.5)*G.cell,(h.y+.5)*G.cell,"#e8443a",24);
+  fb(msg+(S.lives>0?" The chain resets.":""),"bad");hud();
+}
+function endGame(done){
+  S.mode="over";
+  if(S.score>best){best=S.score;try{localStorage.setItem("chainReactionBest",best)}catch(e){}}
+  $("#otitle").textContent=done?"Review complete!":"Out of lives";
+  $("#oscore").textContent=S.score;$("#ocorrect").textContent=`${S.correct}/${S.qs.length}`;$("#obest").textContent=best;
+  const esc=t=>t.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  $("#miss").innerHTML=S.missed.map(m=>`<li>${esc(m.q)}<br><span class="a">✓ ${esc(m.a)}</span> · <span class="w">you ate: ${esc(m.w)}</span></li>`).join("");
+  $("#mwrap").hidden=!S.missed.length;$("#practice").hidden=!S.missed.length;
+  $("#over").hidden=false;$("#hint").textContent="Game over";hud();
+}
+const DIRS={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+function turn(name){
+  const d=DIRS[name];if(!d)return;
+  if(S.mode==="read"){go()}
+  if(S.mode!=="play")return;
+  const last=S.queue.length?S.queue[S.queue.length-1]:S.dir;
+  if(d.x===-last.x&&d.y===-last.y||d.x===last.x&&d.y===last.y)return;
+  if(S.queue.length<2)S.queue.push(d);
+}
+function go(){S.mode="play";S.last=performance.now();$("#readbar").style.width="0";$("#hint").textContent="Eat the correct answer"}
+function pause(on){
+  if(on&&(S.mode==="play"||S.mode==="read")){S.paused=S.mode;S.mode="paused";$("#pause").hidden=false}
+  else if(!on&&S.mode==="paused"){$("#pause").hidden=true;S.paused==="read"?read(800):go()}
+}
+const KEYS={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="SELECT")return;
+  if(KEYS[e.key]&&S.mode!=="menu"&&S.mode!=="over"){e.preventDefault();turn(KEYS[e.key])}
+  else if(e.key===" "||e.key==="p"||e.key==="P"){
+    if(S.mode==="read"&&e.key===" "){e.preventDefault();go()}
+    else if(S.mode==="play"||S.mode==="paused"){e.preventDefault();pause(S.mode!=="paused")}
+  }
+});
+addEventListener("blur",()=>pause(true));
+let sw=null;
+cv.addEventListener("pointerdown",e=>{sw={x:e.clientX,y:e.clientY}});
+cv.addEventListener("pointerup",e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;turn(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"))});
+$("#pad").addEventListener("pointerdown",e=>{const b=e.target.closest("button");if(b){e.preventDefault();turn(b.dataset.d)}});
+$("#start").onclick=()=>{settings={speed:$("#speed").value,count:$("#count").value};document.fonts.ready.then(()=>newGame(BANK))};
+$("#again").onclick=()=>newGame(BANK);
+$("#practice").onclick=()=>{const l=S.missed.map(m=>m.src);settings.count="all";newGame(l)};
+$("#menuBtn").onclick=()=>{$("#over").hidden=true;$("#menu").hidden=false;S.mode="menu";demo()};
+$("#resume").onclick=()=>pause(false);
+$("#snd").onclick=()=>{sound=!sound;$("#snd").textContent=sound?"Sound on":"Sound off";if(sound)beep(520,.08)};
+addEventListener("resize",()=>{if(S.mode==="menu"){layout();demo()}else size()});
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function drawBoard(){
+  const W=G.cols*G.cell,H=G.rows*G.cell,c=G.cell;
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#1b2622");g.addColorStop(1,"#121a17");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="rgba(255,255,255,.06)";
+  for(let x=1;x<G.cols;x++)for(let y=1;y<G.rows;y++){ctx.fillRect(x*c-1,y*c-1,2,2)}
+}
+function drawBlock(b,t,alpha,scale){
+  const c=G.cell,x=b.x*c+2,y=b.y*c+3,w=b.w*c-4,h=c-6;
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.translate(x+w/2,y+h/2);ctx.scale(scale,scale);ctx.translate(-(x+w/2),-(y+h/2));
+  ctx.fillStyle="rgba(0,0,0,.35)";rr(x+2,y+3,w,h,6);ctx.fill();
+  ctx.fillStyle="#f6f1e3";rr(x,y,w,h,6);ctx.fill();
+  ctx.fillStyle="#d9cfb6";ctx.fillRect(x+5,y+h-3,w-10,1.5);
+  ctx.fillStyle="#1b1d1c";ctx.font=font(b.fs);ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(b.text,x+w/2,y+h/2+1);
+  ctx.restore();
+}
+function drawSnake(p){
+  const c=G.cell,n=S.body.length,pts=[];
+  for(let i=0;i<n;i++){const a=S.from[Math.min(i,S.from.length-1)]||S.body[i],b=S.body[i];pts.push({x:(a.x+(b.x-a.x)*p+.5)*c,y:(a.y+(b.y-a.y)*p+.5)*c})}
+  ctx.strokeStyle="#cfd5d0";ctx.lineWidth=c*.16;ctx.lineCap="round";
+  ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.stroke();
+  for(let i=n-1;i>=0;i--){
+    const q=pts[i],r=c*(i===0?.48:.38),col=i===0?CPK[0]:CPK[(i-1)%4+1];
+    const g=ctx.createRadialGradient(q.x-r*.35,q.y-r*.4,r*.1,q.x,q.y,r);
+    g.addColorStop(0,"#fff");g.addColorStop(.25,col[0]);g.addColorStop(1,col[1]);
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(q.x,q.y,r,0,6.283);ctx.fill();
+  }
+  const h=pts[0],d=S.dir,r=c*.48;
+  for(const s of[-1,1]){const ex=h.x+d.x*r*.35+d.y*s*r*.42,ey=h.y+d.y*r*.35-d.x*s*r*.42;
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ex,ey,r*.24,0,6.283);ctx.fill();
+    ctx.fillStyle="#111";ctx.beginPath();ctx.arc(ex+d.x*r*.09,ey+d.y*r*.09,r*.12,0,6.283);ctx.fill()}
+}
+function frame(t){
+  if(S.mode==="play"){const ms=SPEEDS[settings.speed];while(t-S.last>=ms&&S.mode==="play"){S.last+=ms;step()}}
+  if(S.mode==="read"){const k=(t-S.readStart)/S.readMs;$("#readbar").style.width=Math.max(0,100-k*100)+"%";if(k>=1)go()}
+  if(S.mode==="dying"&&t-S.dyingAt>900){
+    if(S.lives<=0)endGame(false);
+    else{spawnSnake(S.body.length);const left=S.blocks.filter(b=>b.alive);S.blocks=placeBlocks(left.map(b=>({text:b.text,correct:b.correct})));read(1200);hud()}
+  }
+  const p=S.mode==="play"?Math.min(1,(t-S.last)/SPEEDS[settings.speed]):1;
+  ctx.save();
+  if(S.shake&&t-S.shake<260){const k=(1-(t-S.shake)/260)*5;ctx.translate((Math.random()-.5)*k,(Math.random()-.5)*k)}
+  drawBoard();
+  S.fading=S.fading.filter(b=>t-b.dead<260);
+  S.fading.forEach(b=>drawBlock(b,t,1-(t-b.dead)/260,1-(t-b.dead)/700));
+  S.blocks.forEach(b=>{if(b.alive){const k=Math.min(1,(t-b.born)/220);drawBlock(b,t,k,.7+.3*k)}});
+  if(S.body.length){
+    if(S.mode==="dying"&&((t-S.dyingAt)/120|0)%2)ctx.globalAlpha=.35;
+    drawSnake(p);ctx.globalAlpha=1;
+  }
+  S.parts=S.parts.filter(q=>(q.life-=.025)>0);
+  S.parts.forEach(q=>{q.x+=q.vx;q.y+=q.vy;q.vx*=.96;q.vy*=.96;ctx.globalAlpha=q.life;ctx.fillStyle=q.color;ctx.beginPath();ctx.arc(q.x,q.y,3*q.life+1,0,6.283);ctx.fill()});
+  ctx.globalAlpha=1;ctx.restore();
+  requestAnimationFrame(frame);
+}
+function demo(){
+  const y=Math.floor(G.rows/2)+1;
+  S.body=[];for(let i=0;i<7;i++)S.body.push(i<4?{x:8-i,y}:{x:5,y:y+(i-3)});
+  S.from=S.body.map(p=>({...p}));S.dir={x:1,y:0};S.blocks=[];S.parts=[];
+  const opts=[{text:"synthesis"},{text:"decomposition"},{text:"single displacement"},{text:"double displacement"}];
+  S.blocks=placeBlocks(opts).map(b=>({...b,born:0}));
+}
+const boot=d=>{if(d&&d.settings)settings=d.settings;$("#speed").value=settings.speed;$("#count").value=settings.count;layout();hud();demo();requestAnimationFrame(frame)};
+window.claude?.hot?.snapshot?.(()=>({settings}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+
+</body></html>
